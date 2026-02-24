@@ -2019,6 +2019,56 @@ function isTaskExecutionStatus(status: string | null | undefined): boolean {
   return normalized === "planned" || normalized === "collaborating" || normalized === "in_progress" || normalized === "review";
 }
 
+const EXECUTION_PROFILE_VALUES = new Set(["read_only", "code_write", "ops"]);
+
+function normalizeExecutionProfileInput(value: unknown): "read_only" | "code_write" | "ops" | null {
+  if (typeof value !== "string") return null;
+  const normalized = value.trim().toLowerCase();
+  if (!EXECUTION_PROFILE_VALUES.has(normalized)) return null;
+  return normalized as "read_only" | "code_write" | "ops";
+}
+
+function inferExecutionProfileForTask(
+  title: unknown,
+  description: unknown,
+  taskType: unknown,
+): "read_only" | "code_write" | "ops" {
+  const text = `${String(title ?? "")}\n${String(description ?? "")}`.toLowerCase();
+  const type = String(taskType ?? "").trim().toLowerCase();
+  if (/(security audit|audit|scan|review|analysis|read-only|readonly|investigate|investigation|triage|diagnos)/i.test(text)) {
+    return "read_only";
+  }
+  if (/(deploy|restart|infrastructure|infra|ops|operation|server|cron|process|gateway|service|daemon|production|publish|release|live)/i.test(text)) {
+    return "ops";
+  }
+  if (type === "analysis" || type === "documentation") {
+    return "read_only";
+  }
+  return "code_write";
+}
+
+function buildExecutionProfilePromptBlock(profile: "read_only" | "code_write" | "ops"): string[] {
+  if (profile === "read_only") {
+    return [
+      "[Execution Profile: read_only]",
+      "- Do not modify files or run write operations.",
+      "- Focus on diagnostics, analysis, and clear recommendations.",
+    ];
+  }
+  if (profile === "ops") {
+    return [
+      "[Execution Profile: ops]",
+      "- Prioritize operational tasks (deploy/restart/config/observability).",
+      "- Avoid broad product refactors unless strictly necessary.",
+    ];
+  }
+  return [
+    "[Execution Profile: code_write]",
+    "- Implement focused code changes and verification steps required by the task.",
+    "- Keep scope narrow; avoid unrelated refactors.",
+  ];
+}
+
 // ── Active Agents Status (must be before /api/agents/:id to avoid param capture) ──
 app.get("/api/agents/active", (_req, res) => {
   try {
@@ -2547,9 +2597,12 @@ app.post("/api/tasks", (req, res) => {
     }
   }
 
+  const executionProfile = normalizeExecutionProfileInput(body.execution_profile)
+    ?? inferExecutionProfileForTask(title, body.description, body.task_type);
+
   db.prepare(`
-    INSERT INTO tasks (id, title, description, department_id, assigned_agent_id, project_id, status, priority, task_type, project_path, base_branch, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO tasks (id, title, description, department_id, assigned_agent_id, project_id, status, execution_profile, priority, task_type, project_path, base_branch, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     id,
     title,
@@ -2558,6 +2611,7 @@ app.post("/api/tasks", (req, res) => {
     body.assigned_agent_id ?? null,
     resolvedProjectId,
     body.status ?? "inbox",
+    executionProfile,
     body.priority ?? 0,
     body.task_type ?? "general",
     resolvedProjectPath,
@@ -2682,9 +2736,15 @@ app.patch("/api/tasks/:id", (req, res) => {
   if (!existing) return res.status(404).json({ error: "not_found" });
 
   const body = req.body ?? {};
+  if ("execution_profile" in body) {
+    const normalizedProfile = normalizeExecutionProfileInput(body.execution_profile);
+    if (!normalizedProfile) return res.status(400).json({ error: "invalid_execution_profile" });
+    body.execution_profile = normalizedProfile;
+  }
   const allowedFields = [
     "title", "description", "department_id", "assigned_agent_id",
     "status", "priority", "task_type", "project_path", "result",
+    "execution_profile",
     "hidden",
   ];
 
@@ -2741,9 +2801,9 @@ app.patch("/api/tasks/:id", (req, res) => {
   if (nextStatus) {
     setTaskCreationAuditCompletion(id, nextStatus === "done");
   }
-  if (nextStatus && (nextStatus === "cancelled" || nextStatus === "pending" || nextStatus === "done" || nextStatus === "inbox")) {
+  if (nextStatus && (nextStatus === "cancelled" || nextStatus === "pending" || nextStatus === "done" || nextStatus === "inbox" || nextStatus === "integration_failed")) {
     clearTaskWorkflowState(id);
-    if (nextStatus === "done" || nextStatus === "cancelled") {
+    if (nextStatus === "done" || nextStatus === "cancelled" || nextStatus === "integration_failed") {
       endTaskExecutionSession(id, `task_status_${nextStatus}`);
     }
   }
@@ -2997,8 +3057,11 @@ app.post("/api/tasks/:id/run", (req, res) => {
     assigned_agent_id: string | null;
     project_path: string | null;
     status: string;
+    execution_profile: string | null;
   } | undefined;
   if (!task) return res.status(404).json({ error: "not_found" });
+  const executionProfile = normalizeExecutionProfileInput(task.execution_profile)
+    ?? inferExecutionProfileForTask(task.title, task.description, null);
   const taskLang = resolveLang(task.description ?? task.title);
 
   // --- Stale process cleanup ---
@@ -3185,6 +3248,13 @@ Whenever you complete a subtask, report it in this format:
     buildAvailableSkillsPromptBlock(provider),
     `[Task Session] id=${executionSession.sessionId} owner=${executionSession.agentId} provider=${executionSession.provider}`,
     "This session is task-scoped. Keep continuity for this task only and do not cross-contaminate context from other projects.",
+    "[Language Lock]",
+    "- Use English only for all output, notes, and summaries.",
+    ...buildExecutionProfilePromptBlock(executionProfile),
+    "[Deliverables Contract | Required]",
+    "- End your final response with exactly one single-line JSON payload prefixed by DELIVERABLES:.",
+    "- Format: DELIVERABLES: {\"items\":[{\"type\":\"url|file\",\"value\":\"...\"}],\"requires_publish\":true|false}",
+    "- If output is only localhost/file paths, set requires_publish=true and include the deployment action needed.",
     projectStructureBlock,
     recentChanges ? `[Recent Changes]\n${recentChanges}` : "",
     `[Task] ${task.title}`,
@@ -3512,7 +3582,7 @@ app.post("/api/tasks/:id/stop", (req, res) => {
   res.json({ ok: true, stopped: true, status: targetStatus, pid: activeChild.pid, rolled_back: rolledBack });
 });
 
-// Resume a pending or cancelled task → move back to planned (ready to re-run)
+// Resume a pending/cancelled/integration_failed task → move back to planned (ready to re-run)
 app.post("/api/tasks/:id/resume", (req, res) => {
   const id = String(req.params.id);
   const task = db.prepare("SELECT * FROM tasks WHERE id = ?").get(id) as {
@@ -3530,7 +3600,7 @@ app.post("/api/tasks/:id/resume", (req, res) => {
     });
   }
 
-  if (task.status !== "pending" && task.status !== "cancelled") {
+  if (task.status !== "pending" && task.status !== "cancelled" && task.status !== "integration_failed") {
     return res.status(400).json({ error: "invalid_status", message: `Cannot resume from '${task.status}'` });
   }
 

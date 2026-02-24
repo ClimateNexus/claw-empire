@@ -16,6 +16,7 @@ export function startLifecycle(ctx: RuntimeContext): void {
     app,
     appendTaskLog,
     broadcast,
+    cleanupWorktree,
     clearTaskWorkflowState,
     db,
     dbPath,
@@ -42,6 +43,7 @@ export function startLifecycle(ctx: RuntimeContext): void {
     runInTransaction,
     stopProgressTimer,
     stopRequestedTasks,
+    taskWorktrees,
     wsClients,
     logsDir,
   } = ctx as any;
@@ -150,6 +152,8 @@ function pruneDuplicateReviewMeetings(): void {
 
 type InProgressRecoveryReason = "startup" | "interval";
 const ORPHAN_RECENT_ACTIVITY_WINDOW_MS = Math.max(120_000, IN_PROGRESS_ORPHAN_GRACE_MS);
+const WORKTREE_SWEEP_MS = Math.max(5 * 60_000, Number(process.env.WORKTREE_SWEEP_MS ?? 10 * 60_000) || (10 * 60_000));
+const WORKTREE_DONE_GRACE_MS = Math.max(5 * 60_000, Number(process.env.WORKTREE_DONE_GRACE_MS ?? 15 * 60_000) || (15 * 60_000));
 
 function recoverOrphanInProgressTasks(reason: InProgressRecoveryReason): void {
   const inProgressTasks = db.prepare(`
@@ -320,6 +324,42 @@ function sweepPendingSubtaskDelegations(): void {
   }
 }
 
+function sweepStaleTaskWorktrees(): void {
+  if (!taskWorktrees || taskWorktrees.size === 0) return;
+  const now = nowMs();
+  for (const [taskId, info] of taskWorktrees.entries()) {
+    if (activeProcesses.has(taskId)) continue;
+    const task = db.prepare("SELECT status, updated_at FROM tasks WHERE id = ?").get(taskId) as {
+      status: string;
+      updated_at: number | null;
+    } | undefined;
+
+    // Task deleted → immediate cleanup.
+    if (!task) {
+      try {
+        cleanupWorktree(info.projectPath, taskId);
+        appendTaskLog(taskId, "system", "Worktree cleanup sweep: removed orphaned worktree for deleted task");
+      } catch (err) {
+        console.error(`[worktree-sweep] failed to clean deleted task ${taskId}:`, err);
+      }
+      continue;
+    }
+
+    // Keep integration_failed worktrees for manual conflict/debug investigation.
+    if (task.status === "integration_failed") continue;
+
+    if (task.status !== "done" && task.status !== "cancelled") continue;
+    const ageMs = Math.max(0, now - Number(task.updated_at ?? 0));
+    if (ageMs < WORKTREE_DONE_GRACE_MS) continue;
+    try {
+      cleanupWorktree(info.projectPath, taskId);
+      appendTaskLog(taskId, "system", `Worktree cleanup sweep: removed stale worktree after terminal status '${task.status}'`);
+    } catch (err) {
+      console.error(`[worktree-sweep] failed for ${taskId}:`, err);
+    }
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Auto-assign agent providers on startup
 // ---------------------------------------------------------------------------
@@ -370,6 +410,8 @@ setTimeout(recoverInterruptedWorkflowOnStartup, 3_000);
 setInterval(() => recoverOrphanInProgressTasks("interval"), IN_PROGRESS_ORPHAN_SWEEP_MS);
 setTimeout(sweepPendingSubtaskDelegations, 4_000);
 setInterval(sweepPendingSubtaskDelegations, SUBTASK_DELEGATION_SWEEP_MS);
+setTimeout(sweepStaleTaskWorktrees, 7_500);
+setInterval(sweepStaleTaskWorktrees, WORKTREE_SWEEP_MS);
 setTimeout(autoAssignAgentProviders, 4_000);
 
 // ---------------------------------------------------------------------------

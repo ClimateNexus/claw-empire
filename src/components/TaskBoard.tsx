@@ -259,6 +259,13 @@ const COLUMNS: {
     borderColor: 'border-red-700',
     dotColor: 'bg-red-400',
   },
+  {
+    status: 'integration_failed',
+    icon: '🧱',
+    headerBg: 'bg-rose-950',
+    borderColor: 'border-rose-700',
+    dotColor: 'bg-rose-400',
+  },
 ];
 
 const STATUS_OPTIONS: TaskStatus[] = [
@@ -270,6 +277,7 @@ const STATUS_OPTIONS: TaskStatus[] = [
   'done',
   'pending',
   'cancelled',
+  'integration_failed',
 ];
 
 const TASK_TYPE_OPTIONS: { value: TaskType; color: string }[] = [
@@ -287,6 +295,8 @@ function taskStatusLabel(status: TaskStatus, t: TFunction) {
       return t({ ko: '수신함', en: 'Inbox', ja: '受信箱', zh: '收件箱' });
     case 'planned':
       return t({ ko: '계획됨', en: 'Planned', ja: '計画済み', zh: '已计划' });
+    case 'collaborating':
+      return t({ ko: '협업 중', en: 'Collaborating', ja: '協業中', zh: '协作中' });
     case 'in_progress':
       return t({ ko: '진행 중', en: 'In Progress', ja: '進行中', zh: '进行中' });
     case 'review':
@@ -297,6 +307,8 @@ function taskStatusLabel(status: TaskStatus, t: TFunction) {
       return t({ ko: '보류', en: 'Pending', ja: '保留', zh: '待处理' });
     case 'cancelled':
       return t({ ko: '취소', en: 'Cancelled', ja: 'キャンセル', zh: '已取消' });
+    case 'integration_failed':
+      return t({ ko: '통합 실패', en: 'Integration Failed', ja: '統合失敗', zh: '集成失败' });
     default:
       return status;
   }
@@ -2373,7 +2385,7 @@ function TaskCard({
   const canRun = task.status === 'planned' || task.status === 'inbox';
   const canStop = task.status === 'in_progress';
   const canPause = task.status === 'in_progress' && !!onPauseTask;
-  const canResume = (task.status === 'pending' || task.status === 'cancelled') && !!onResumeTask;
+  const canResume = (task.status === 'pending' || task.status === 'cancelled' || task.status === 'integration_failed') && !!onResumeTask;
   const canDelete = task.status !== 'in_progress';
   const canHideTask = isHideableStatus(task.status);
 
@@ -2598,7 +2610,7 @@ function TaskCard({
             ↩ {t({ ko: '재개', en: 'Resume', ja: '再開', zh: '恢复' })}
           </button>
         )}
-        {(task.status === 'in_progress' || task.status === 'review' || task.status === 'done' || task.status === 'pending') && onOpenTerminal && (
+        {(task.status === 'in_progress' || task.status === 'review' || task.status === 'done' || task.status === 'pending' || task.status === 'integration_failed') && onOpenTerminal && (
           <button
             onClick={() => onOpenTerminal(task.id)}
             title={t({
@@ -2612,7 +2624,7 @@ function TaskCard({
             &#128421;
           </button>
         )}
-        {(task.status === 'planned' || task.status === 'collaborating' || task.status === 'in_progress' || task.status === 'review' || task.status === 'done' || task.status === 'pending') && onOpenMeetingMinutes && (
+        {(task.status === 'planned' || task.status === 'collaborating' || task.status === 'in_progress' || task.status === 'review' || task.status === 'done' || task.status === 'pending' || task.status === 'integration_failed') && onOpenMeetingMinutes && (
           <button
             onClick={() => onOpenMeetingMinutes(task.id)}
             title={t({

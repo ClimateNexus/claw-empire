@@ -2,6 +2,7 @@ import type {
   Department, Agent, Task, TaskLog, Message,
   CliStatusMap, CompanyStats, CompanySettings,
   TaskStatus, TaskType, CliProvider, AgentRole,
+  TaskExecutionProfile,
   MessageType, ReceiverType, SubTask, MeetingMinute,
   MeetingPresence,
   Project,
@@ -339,6 +340,7 @@ export async function createTask(input: {
   description?: string;
   department_id?: string;
   task_type?: TaskType;
+  execution_profile?: TaskExecutionProfile;
   priority?: number;
   project_id?: string;
   project_path?: string;
@@ -348,7 +350,7 @@ export async function createTask(input: {
   return j.id;
 }
 
-export async function updateTask(id: string, data: Partial<Pick<Task, 'title' | 'description' | 'status' | 'priority' | 'task_type' | 'department_id' | 'project_id' | 'project_path' | 'hidden'>>): Promise<void> {
+export async function updateTask(id: string, data: Partial<Pick<Task, 'title' | 'description' | 'status' | 'execution_profile' | 'priority' | 'task_type' | 'department_id' | 'project_id' | 'project_path' | 'hidden'>>): Promise<void> {
   await patch(`/api/tasks/${id}`, data);
 }
 

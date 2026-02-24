@@ -213,15 +213,14 @@ function readSettingString(key: string): string | undefined {
 }
 
 function getPreferredLanguage(): Lang {
-  const settingLang = readSettingString("language");
-  return isLang(settingLang) ? settingLang : "en";
+  const lockedLang = readSettingString("agent_language_lock");
+  if (isLang(lockedLang)) return lockedLang;
+  return "en";
 }
 
 function resolveLang(text?: string, fallback?: Lang): Lang {
-  const settingLang = readSettingString("language");
-  if (isLang(settingLang)) return settingLang;
-  const trimmed = typeof text === "string" ? text.trim() : "";
-  if (trimmed) return detectLang(trimmed);
+  const lockedLang = readSettingString("agent_language_lock");
+  if (isLang(lockedLang)) return lockedLang;
   return fallback ?? getPreferredLanguage();
 }
 
@@ -644,7 +643,9 @@ function scheduleAnnouncementReplies(announcement: string): void {
     const replyDelay = delay + Math.random() * 1500; // stagger each leader by 1.5-3s
     setTimeout(() => {
       const reply = generateAnnouncementReply(leader, announcement, lang);
-      sendAgentMessage(leader, reply, "chat", "all", null, null);
+      const prefix = "[Announcement ACK | No execution started]";
+      const guidance = "To execute work, create or delegate a task explicitly.";
+      sendAgentMessage(leader, `${prefix} ${reply} ${guidance}`, "status_update", "all", null, null);
     }, replyDelay);
     delay += 1500 + Math.random() * 1500;
   }

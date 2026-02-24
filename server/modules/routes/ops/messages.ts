@@ -1008,8 +1008,8 @@ export function registerOpsMessageRoutes(ctx: RuntimeContext): any {
         p.name AS project_name,
         p.project_path AS project_path,
         MAX(t.updated_at) AS updated_at,
-        SUM(CASE WHEN t.status NOT IN ('done', 'cancelled') THEN 1 ELSE 0 END) AS active_total,
-        SUM(CASE WHEN t.status NOT IN ('done', 'cancelled') AND t.status = 'review' THEN 1 ELSE 0 END) AS active_review,
+        SUM(CASE WHEN t.status NOT IN ('done', 'cancelled', 'integration_failed') THEN 1 ELSE 0 END) AS active_total,
+        SUM(CASE WHEN t.status NOT IN ('done', 'cancelled', 'integration_failed') AND t.status = 'review' THEN 1 ELSE 0 END) AS active_review,
         SUM(CASE WHEN t.status = 'review' AND t.source_task_id IS NULL THEN 1 ELSE 0 END) AS root_review_total
       FROM tasks t
       JOIN projects p ON p.id = t.project_id
@@ -1862,8 +1862,8 @@ app.post("/api/decision-inbox/:id/reply", (req, res) => {
 
       const readiness = db.prepare(`
         SELECT
-          SUM(CASE WHEN status NOT IN ('done', 'cancelled') THEN 1 ELSE 0 END) AS active_total,
-          SUM(CASE WHEN status NOT IN ('done', 'cancelled') AND status = 'review' THEN 1 ELSE 0 END) AS active_review
+          SUM(CASE WHEN status NOT IN ('done', 'cancelled', 'integration_failed') THEN 1 ELSE 0 END) AS active_total,
+          SUM(CASE WHEN status NOT IN ('done', 'cancelled', 'integration_failed') AND status = 'review' THEN 1 ELSE 0 END) AS active_review
         FROM tasks
         WHERE project_id = ?
       `).get(projectId) as { active_total: number | null; active_review: number | null } | undefined;

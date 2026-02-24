@@ -136,6 +136,7 @@ const STATUS_LABELS: Record<string, { color: string; dot: string }> = {
   done:        { color: 'bg-emerald-500/20 text-emerald-100 border-emerald-400/30', dot: 'bg-emerald-400' },
   pending:     { color: 'bg-orange-500/20 text-orange-100 border-orange-400/30', dot: 'bg-orange-400' },
   cancelled:   { color: 'bg-rose-500/20 text-rose-100 border-rose-400/30',   dot: 'bg-rose-400' },
+  integration_failed: { color: 'bg-rose-900/30 text-rose-100 border-rose-500/40', dot: 'bg-rose-500' },
 };
 
 function taskStatusLabel(status: string, t: TFunction) {
@@ -154,6 +155,8 @@ function taskStatusLabel(status: string, t: TFunction) {
       return t({ ko: '보류', en: 'Pending', ja: '保留', zh: '待处理' });
     case 'cancelled':
       return t({ ko: '취소됨', en: 'Cancelled', ja: 'キャンセル', zh: '已取消' });
+    case 'integration_failed':
+      return t({ ko: '통합 실패', en: 'Integration Failed', ja: '統合失敗', zh: '集成失败' });
     default:
       return status;
   }
@@ -355,6 +358,7 @@ export default function Dashboard({ stats, agents, tasks, companyName, onPrimary
     done:        'border-l-emerald-400',
     pending:     'border-l-orange-400',
     cancelled:   'border-l-rose-400',
+    integration_failed: 'border-l-rose-500',
   };
 
   // ─── HUD Stats ───

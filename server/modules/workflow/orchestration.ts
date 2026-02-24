@@ -278,7 +278,7 @@ function isTaskWorkflowInterrupted(taskId: string): boolean {
   const status = getTaskStatusById(taskId);
   if (!status) return true; // deleted
   if (stopRequestedTasks.has(taskId)) return true;
-  return status === "cancelled" || status === "pending" || status === "done" || status === "inbox";
+  return status === "cancelled" || status === "pending" || status === "done" || status === "inbox" || status === "integration_failed";
 }
 
 function clearTaskWorkflowState(taskId: string): void {
@@ -293,8 +293,186 @@ function clearTaskWorkflowState(taskId: string): void {
   reviewRoundState.delete(taskId);
   reviewRoundState.delete(`planned:${taskId}`);
   const status = getTaskStatusById(taskId);
-  if (status === "done" || status === "cancelled") {
+  if (status === "done" || status === "cancelled" || status === "integration_failed") {
     endTaskExecutionSession(taskId, `workflow_cleared_${status}`);
+  }
+}
+
+type ExecutionProfile = "read_only" | "code_write" | "ops";
+type DeliverableScope = "public" | "local" | "repo" | "unknown";
+type DeliverableItemType = "url" | "file";
+
+type DeliverableItem = {
+  type: DeliverableItemType;
+  value: string;
+  scope: DeliverableScope;
+};
+
+type DeliverablesContract = {
+  schema_version: 1;
+  extracted_at: number;
+  source: "contract" | "heuristic";
+  items: DeliverableItem[];
+  requires_publish: boolean;
+  has_public_url: boolean;
+  warnings: string[];
+};
+
+function normalizeExecutionProfile(value: unknown): ExecutionProfile {
+  const normalized = typeof value === "string" ? value.trim().toLowerCase() : "";
+  if (normalized === "read_only" || normalized === "code_write" || normalized === "ops") return normalized;
+  return "code_write";
+}
+
+function buildExecutionProfileInstructions(profile: ExecutionProfile): string[] {
+  if (profile === "read_only") {
+    return [
+      "[Execution Profile: read_only]",
+      "- Do not edit files or run write operations.",
+      "- Limit actions to analysis, tests, diagnostics, and recommendations.",
+    ];
+  }
+  if (profile === "ops") {
+    return [
+      "[Execution Profile: ops]",
+      "- Prioritize operational reliability tasks (service control, deploy, observability, environment checks).",
+      "- Avoid broad source refactors unless explicitly required for the operational fix.",
+    ];
+  }
+  return [
+    "[Execution Profile: code_write]",
+    "- Implement targeted code changes and verification steps needed for completion.",
+    "- Avoid unrelated refactors and keep scope tightly aligned to the task.",
+  ];
+}
+
+function classifyUrlScope(url: string): DeliverableScope {
+  const normalized = String(url || "").trim();
+  if (!normalized) return "unknown";
+  if (/^file:\/\//i.test(normalized)) return "local";
+  if (/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)(:|\/|$)/i.test(normalized)) return "local";
+  if (/^https?:\/\//i.test(normalized)) return "public";
+  return "unknown";
+}
+
+function classifyPathScope(filePath: string): DeliverableScope {
+  const normalized = String(filePath || "").trim();
+  if (!normalized) return "unknown";
+  if (/^\.{1,2}\//.test(normalized)) return "repo";
+  if (normalized.startsWith("/Users/") || normalized.startsWith("~/") || /^[A-Za-z]:\\/.test(normalized)) return "local";
+  return "unknown";
+}
+
+function parseDeliverablesFromContract(raw: string): DeliverablesContract | null {
+  const lines = raw.split(/\r?\n/);
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    const line = lines[i].trim();
+    if (!line.startsWith("DELIVERABLES:")) continue;
+    const payload = line.slice("DELIVERABLES:".length).trim();
+    if (!payload) continue;
+    try {
+      const parsed = JSON.parse(payload) as Record<string, unknown>;
+      const contractItems = Array.isArray(parsed.items) ? parsed.items : [];
+      const items: DeliverableItem[] = [];
+      for (const item of contractItems) {
+        const row = item as Record<string, unknown>;
+        const type = String(row.type ?? "").toLowerCase();
+        const value = String(row.value ?? "").trim();
+        if (!value) continue;
+        if (type === "url") {
+          items.push({ type: "url", value, scope: classifyUrlScope(value) });
+        } else if (type === "file") {
+          items.push({ type: "file", value, scope: classifyPathScope(value) });
+        }
+      }
+      const hasPublicUrl = items.some((item) => item.type === "url" && item.scope === "public");
+      const requiresPublish = Boolean(parsed.requires_publish) || (items.some((item) => item.scope === "local") && !hasPublicUrl);
+      return {
+        schema_version: 1,
+        extracted_at: nowMs(),
+        source: "contract",
+        items,
+        requires_publish: requiresPublish,
+        has_public_url: hasPublicUrl,
+        warnings: [],
+      };
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function extractDeliverablesHeuristically(raw: string): DeliverablesContract {
+  const itemsMap = new Map<string, DeliverableItem>();
+  const urlRegex = /\b(?:https?:\/\/|file:\/\/)[^\s<>"')\]]+/gi;
+  const pathRegex = /\b(?:\/Users\/[^\s<>"'`]+|~\/[^\s<>"'`]+|\.\/[^\s<>"'`]+|[A-Za-z]:\\[^\s<>"'`]+)\b/g;
+
+  for (const match of raw.matchAll(urlRegex)) {
+    const value = String(match[0] ?? "").trim();
+    if (!value) continue;
+    itemsMap.set(`url:${value}`, { type: "url", value, scope: classifyUrlScope(value) });
+  }
+  for (const match of raw.matchAll(pathRegex)) {
+    const value = String(match[0] ?? "").trim();
+    if (!value) continue;
+    itemsMap.set(`file:${value}`, { type: "file", value, scope: classifyPathScope(value) });
+  }
+
+  const items = [...itemsMap.values()];
+  const hasPublicUrl = items.some((item) => item.type === "url" && item.scope === "public");
+  const hasLocalOnlyLinks = items.some((item) => item.scope === "local");
+  const warnings: string[] = [];
+  if (items.length === 0) warnings.push("No explicit deliverables were found in run output.");
+  if (hasLocalOnlyLinks && !hasPublicUrl) warnings.push("Only local deliverables detected; no public URL found.");
+  return {
+    schema_version: 1,
+    extracted_at: nowMs(),
+    source: "heuristic",
+    items,
+    requires_publish: hasLocalOnlyLinks && !hasPublicUrl,
+    has_public_url: hasPublicUrl,
+    warnings,
+  };
+}
+
+function extractDeliverables(raw: string): DeliverablesContract {
+  return parseDeliverablesFromContract(raw) ?? extractDeliverablesHeuristically(raw);
+}
+
+function shouldRequireLiveDelivery(taskTitle: string, taskDescription: string | null | undefined): boolean {
+  const text = `${taskTitle}\n${String(taskDescription ?? "")}`.toLowerCase();
+  return /(deploy|deployed|publish|production|set live|go live|public url|endpoint|website|web app|landing page|portal)/i.test(text);
+}
+
+function shouldBlockForLocalOnlyDeliverables(
+  taskTitle: string,
+  taskDescription: string | null | undefined,
+  deliverablesJson: string | null | undefined,
+): { block: boolean; reason: string } {
+  if (!shouldRequireLiveDelivery(taskTitle, taskDescription)) {
+    return { block: false, reason: "" };
+  }
+  if (!deliverablesJson) {
+    return {
+      block: true,
+      reason: "Delivery contract missing. Provide public URL deliverables before final approval.",
+    };
+  }
+  try {
+    const parsed = JSON.parse(deliverablesJson) as Partial<DeliverablesContract>;
+    const hasPublicUrl = Boolean(parsed.has_public_url);
+    const requiresPublish = Boolean(parsed.requires_publish);
+    if (hasPublicUrl && !requiresPublish) return { block: false, reason: "" };
+    return {
+      block: true,
+      reason: "Only local deliverables were detected. Publish and attach a public/live URL before final approval.",
+    };
+  } catch {
+    return {
+      block: true,
+      reason: "Delivery contract unreadable. Re-run task with valid DELIVERABLES JSON and a public URL.",
+    };
   }
 }
 
@@ -337,8 +515,8 @@ function getProjectReviewGateSnapshot(projectId: string): {
 } {
   const row = db.prepare(`
     SELECT
-      SUM(CASE WHEN status NOT IN ('done', 'cancelled') THEN 1 ELSE 0 END) AS active_total,
-      SUM(CASE WHEN status NOT IN ('done', 'cancelled') AND status = 'review' THEN 1 ELSE 0 END) AS active_review,
+      SUM(CASE WHEN status NOT IN ('done', 'cancelled', 'integration_failed') THEN 1 ELSE 0 END) AS active_total,
+      SUM(CASE WHEN status NOT IN ('done', 'cancelled', 'integration_failed') AND status = 'review' THEN 1 ELSE 0 END) AS active_review,
       SUM(CASE WHEN status = 'review' AND source_task_id IS NULL THEN 1 ELSE 0 END) AS root_review_total
     FROM tasks
     WHERE project_id = ?
@@ -1150,8 +1328,10 @@ function startTaskExecutionForAgent(
     project_id: string | null;
     project_path: string | null;
     base_branch: string | null;
+    execution_profile: string | null;
   } | undefined;
   if (!taskData) return;
+  const executionProfile = normalizeExecutionProfile(taskData.execution_profile);
   const taskLang = resolveLang(taskData.description ?? taskData.title);
   notifyTaskStatus(taskId, taskData.title, "in_progress", taskLang);
 
@@ -1194,6 +1374,13 @@ function startTaskExecutionForAgent(
     availableSkillsPromptBlock,
     `[Task Session] id=${executionSession.sessionId} owner=${executionSession.agentId} provider=${executionSession.provider}`,
     "This session is scoped to this task only. Keep context continuity inside this task session and do not mix with other projects.",
+    "[Language Lock]",
+    "- Use English only for all output, notes, and summaries.",
+    ...buildExecutionProfileInstructions(executionProfile),
+    "[Deliverables Contract | Required]",
+    "- End your final response with exactly one single-line JSON payload prefixed by DELIVERABLES:.",
+    "- Format: DELIVERABLES: {\"items\":[{\"type\":\"url|file\",\"value\":\"...\"}],\"requires_publish\":true|false}",
+    "- If output is only localhost/file paths, set requires_publish=true and include the deployment action needed.",
     recentChanges ? `[Recent Changes]\n${recentChanges}` : "",
     `[Task] ${taskData.title}`,
     taskData.description ? `\n${taskData.description}` : "",
@@ -1492,6 +1679,7 @@ function handleTaskRunComplete(taskId: string, exitCode: number): void {
     project_id: string | null;
     project_path: string | null;
     source_task_id: string | null;
+    execution_profile: string | null;
   } | undefined;
   const stopRequested = stopRequestedTasks.has(taskId);
   const stopMode = stopRequestModeByTask.get(taskId);
@@ -1528,15 +1716,22 @@ function handleTaskRunComplete(taskId: string, exitCode: number): void {
   // Read log file for result
   const logPath = path.join(logsDir, `${taskId}.log`);
   let result: string | null = null;
+  let deliverablesJson: string | null = null;
   try {
     if (fs.existsSync(logPath)) {
       const raw = fs.readFileSync(logPath, "utf8");
       result = raw.slice(-2000);
+      const deliverables = extractDeliverables(raw);
+      deliverablesJson = JSON.stringify(deliverables);
     }
   } catch { /* ignore */ }
 
-  if (result) {
-    db.prepare("UPDATE tasks SET result = ? WHERE id = ?").run(result, taskId);
+  if (result || deliverablesJson) {
+    db.prepare("UPDATE tasks SET result = COALESCE(?, result), deliverables_json = COALESCE(?, deliverables_json), updated_at = ? WHERE id = ?")
+      .run(result, deliverablesJson, nowMs(), taskId);
+  }
+  if (deliverablesJson) {
+    appendTaskLog(taskId, "system", "Deliverables contract captured from run output");
   }
 
   // Auto-complete own-department subtasks on CLI success; foreign ones get delegated
@@ -1876,7 +2071,7 @@ function reconcileDelegatedSubtasksAfterRun(taskId: string, exitCode: number): v
     SELECT id, task_id
     FROM subtasks
     WHERE delegated_task_id = ?
-      AND status NOT IN ('done', 'cancelled')
+      AND status NOT IN ('done', 'cancelled', 'integration_failed')
   `).all(taskId) as Array<{ id: string; task_id: string }>;
   if (linked.length <= 0) return;
 
@@ -2042,7 +2237,15 @@ function finishReview(
 
   const finalizeApprovedReview = () => {
     const t = nowMs();
-    const latestTask = db.prepare("SELECT status, department_id FROM tasks WHERE id = ?").get(taskId) as { status: string; department_id: string | null } | undefined;
+    const latestTask = db.prepare(
+      "SELECT status, department_id, title, description, deliverables_json FROM tasks WHERE id = ?",
+    ).get(taskId) as {
+      status: string;
+      department_id: string | null;
+      title: string;
+      description: string | null;
+      deliverables_json: string | null;
+    } | undefined;
     if (!latestTask || latestTask.status !== "review") return;
 
     // If task has a worktree, merge the branch back before marking done
@@ -2107,7 +2310,44 @@ function finishReview(
           [" (マージ競合 - 手動解決が必要)"],
           ["（合并冲突 - 需要手动解决）"],
         ), lang);
+
+        db.prepare(
+          "UPDATE tasks SET status = 'integration_failed', completed_at = NULL, updated_at = ? WHERE id = ?",
+        ).run(nowMs(), taskId);
+        setTaskCreationAuditCompletion(taskId, false);
+        appendTaskLog(taskId, "system", "Status → integration_failed (merge failed; manual conflict resolution required)");
+        endTaskExecutionSession(taskId, "integration_failed_merge");
+        const failedTask = db.prepare("SELECT * FROM tasks WHERE id = ?").get(taskId);
+        broadcast("task_update", failedTask);
+        notifyTaskStatus(taskId, taskTitle, "integration_failed", lang);
+        reviewRoundState.delete(taskId);
+        reviewInFlight.delete(taskId);
+        return;
       }
+    }
+
+    const deliveryGate = shouldBlockForLocalOnlyDeliverables(
+      latestTask.title,
+      latestTask.description,
+      latestTask.deliverables_json,
+    );
+    if (deliveryGate.block) {
+      db.prepare(
+        "UPDATE tasks SET status = 'integration_failed', completed_at = NULL, updated_at = ? WHERE id = ?",
+      ).run(nowMs(), taskId);
+      setTaskCreationAuditCompletion(taskId, false);
+      appendTaskLog(taskId, "system", `Status → integration_failed (delivery gate): ${deliveryGate.reason}`);
+      endTaskExecutionSession(taskId, "integration_failed_delivery_gate");
+      const gatedTask = db.prepare("SELECT * FROM tasks WHERE id = ?").get(taskId);
+      broadcast("task_update", gatedTask);
+      notifyTaskStatus(taskId, taskTitle, "integration_failed", lang);
+      notifyCeo(
+        `[Delivery Gate] '${taskTitle}' blocked from done: ${deliveryGate.reason}`,
+        taskId,
+      );
+      reviewRoundState.delete(taskId);
+      reviewInFlight.delete(taskId);
+      return;
     }
 
     db.prepare(

@@ -182,6 +182,8 @@ function taskStatusLabel(status: string, t: TFunction) {
       return t({ ko: "보류", en: "Pending", ja: "保留", zh: "待处理" });
     case "cancelled":
       return t({ ko: "취소", en: "Cancelled", ja: "キャンセル", zh: "已取消" });
+    case "integration_failed":
+      return t({ ko: "통합 실패", en: "Integration Failed", ja: "統合失敗", zh: "集成失败" });
     default:
       return status;
   }

@@ -213,6 +213,12 @@ function resolveStatusLabel(status: string, lang: GatewayLang): string {
     if (lang === "zh") return "完成";
     return "완료";
   }
+  if (status === "integration_failed") {
+    if (lang === "en") return "Integration Failed";
+    if (lang === "ja") return "統合失敗";
+    if (lang === "zh") return "集成失败";
+    return "통합 실패";
+  }
   return status;
 }
 
@@ -224,7 +230,15 @@ export function notifyTaskStatus(
 ): void {
   if (!OPENCLAW_CONFIG_PATH) return;
   const resolvedLang = normalizeGatewayLang(lang, title);
-  const emoji = status === "in_progress" ? "\u{1F680}" : status === "review" ? "\u{1F50D}" : status === "done" ? "\u2705" : "\u{1F4CB}";
+  const emoji = status === "in_progress"
+    ? "\u{1F680}"
+    : status === "review"
+      ? "\u{1F50D}"
+      : status === "done"
+        ? "\u2705"
+        : status === "integration_failed"
+          ? "\u{1F9F1}"
+          : "\u{1F4CB}";
   const label = resolveStatusLabel(status, resolvedLang);
   queueWake({
     key: `task:${taskId}:${status}`,

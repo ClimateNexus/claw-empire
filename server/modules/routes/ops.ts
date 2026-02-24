@@ -236,6 +236,7 @@ app.get("/api/stats", (_req, res) => {
   const plannedTasks = (db.prepare("SELECT COUNT(*) as cnt FROM tasks WHERE status = 'planned'").get() as { cnt: number }).cnt;
   const reviewTasks = (db.prepare("SELECT COUNT(*) as cnt FROM tasks WHERE status = 'review'").get() as { cnt: number }).cnt;
   const cancelledTasks = (db.prepare("SELECT COUNT(*) as cnt FROM tasks WHERE status = 'cancelled'").get() as { cnt: number }).cnt;
+  const integrationFailedTasks = (db.prepare("SELECT COUNT(*) as cnt FROM tasks WHERE status = 'integration_failed'").get() as { cnt: number }).cnt;
   const collaboratingTasks = (db.prepare("SELECT COUNT(*) as cnt FROM tasks WHERE status = 'collaborating'").get() as { cnt: number }).cnt;
 
   const totalAgents = (db.prepare("SELECT COUNT(*) as cnt FROM agents").get() as { cnt: number }).cnt;
@@ -280,6 +281,7 @@ app.get("/api/stats", (_req, res) => {
         collaborating: collaboratingTasks,
         review: reviewTasks,
         cancelled: cancelledTasks,
+        integration_failed: integrationFailedTasks,
         completion_rate: completionRate,
       },
       agents: {

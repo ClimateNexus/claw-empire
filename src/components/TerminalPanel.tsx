@@ -40,6 +40,10 @@ const STATUS_BADGES: Record<string, { label: LangText; color: string }> = {
     label: { ko: '취소', en: 'Cancelled', ja: 'キャンセル', zh: '已取消' },
     color: 'bg-red-500/20 text-red-400 border-red-500/40',
   },
+  integration_failed: {
+    label: { ko: '통합 실패', en: 'Integration Failed', ja: '統合失敗', zh: '集成失败' },
+    color: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
+  },
 };
 
 interface TaskLogEntry {
@@ -489,6 +493,7 @@ export default function TerminalPanel({ taskId, task, agent, agents, initialTab 
           )}
           {task?.status === 'review' && tr('검토 중', 'Under review', 'レビュー中', '审核中')}
           {task?.status === 'done' && tr('완료됨', 'Completed', '完了', '已完成')}
+          {task?.status === 'integration_failed' && tr('통합 실패', 'Integration failed', '統合失敗', '集成失败')}
         </span>
       </div>
     </div>

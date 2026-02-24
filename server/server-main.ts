@@ -707,11 +707,13 @@ CREATE TABLE IF NOT EXISTS tasks (
   department_id TEXT REFERENCES departments(id),
   assigned_agent_id TEXT REFERENCES agents(id),
   project_id TEXT REFERENCES projects(id),
-  status TEXT NOT NULL DEFAULT 'inbox' CHECK(status IN ('inbox','planned','collaborating','in_progress','review','done','cancelled','pending')),
+  status TEXT NOT NULL DEFAULT 'inbox' CHECK(status IN ('inbox','planned','collaborating','in_progress','review','done','cancelled','pending','integration_failed')),
+  execution_profile TEXT NOT NULL DEFAULT 'code_write' CHECK(execution_profile IN ('read_only','code_write','ops')),
   priority INTEGER DEFAULT 0,
   task_type TEXT DEFAULT 'general' CHECK(task_type IN ('general','development','design','analysis','presentation','documentation')),
   project_path TEXT,
   result TEXT,
+  deliverables_json TEXT,
   started_at INTEGER,
   completed_at INTEGER,
   created_at INTEGER DEFAULT (unixepoch()*1000),
@@ -1043,6 +1045,8 @@ try { db.exec("ALTER TABLE oauth_accounts ADD COLUMN last_error_at INTEGER"); } 
 try { db.exec("ALTER TABLE oauth_accounts ADD COLUMN last_success_at INTEGER"); } catch { /* already exists */ }
 try { db.exec("ALTER TABLE tasks ADD COLUMN base_branch TEXT"); } catch { /* already exists */ }
 try { db.exec("ALTER TABLE projects ADD COLUMN github_repo TEXT"); } catch { /* already exists */ }
+try { db.exec("ALTER TABLE tasks ADD COLUMN execution_profile TEXT NOT NULL DEFAULT 'code_write'"); } catch { /* already exists */ }
+try { db.exec("ALTER TABLE tasks ADD COLUMN deliverables_json TEXT"); } catch { /* already exists */ }
 
 function migrateOAuthActiveAccountsTable(): void {
   const cols = db.prepare("PRAGMA table_info(oauth_active_accounts)").all() as Array<{
@@ -1315,7 +1319,7 @@ function migrateLegacyTasksStatusSchema(): void {
     WHERE type = 'table' AND name = 'tasks'
   `).get() as { sql?: string } | undefined;
   const ddl = (row?.sql ?? "").toLowerCase();
-  if (ddl.includes("'collaborating'") && ddl.includes("'pending'")) return;
+  if (ddl.includes("'collaborating'") && ddl.includes("'pending'") && ddl.includes("'integration_failed'")) return;
 
   console.log("[Claw-Empire] Migrating legacy tasks.status CHECK constraint");
   const newTable = "tasks_status_migration_new";
@@ -1333,12 +1337,15 @@ function migrateLegacyTasksStatusSchema(): void {
           assigned_agent_id TEXT REFERENCES agents(id),
           project_id TEXT REFERENCES projects(id),
           status TEXT NOT NULL DEFAULT 'inbox'
-            CHECK(status IN ('inbox','planned','collaborating','in_progress','review','done','cancelled','pending')),
+            CHECK(status IN ('inbox','planned','collaborating','in_progress','review','done','cancelled','pending','integration_failed')),
+          execution_profile TEXT NOT NULL DEFAULT 'code_write'
+            CHECK(execution_profile IN ('read_only','code_write','ops')),
           priority INTEGER DEFAULT 0,
           task_type TEXT DEFAULT 'general'
             CHECK(task_type IN ('general','development','design','analysis','presentation','documentation')),
           project_path TEXT,
           result TEXT,
+          deliverables_json TEXT,
           started_at INTEGER,
           completed_at INTEGER,
           created_at INTEGER DEFAULT (unixepoch()*1000),
@@ -1350,23 +1357,31 @@ function migrateLegacyTasksStatusSchema(): void {
       const cols = db.prepare(`PRAGMA table_info(tasks)`).all() as Array<{ name: string }>;
       const hasSourceTaskId = cols.some((c) => c.name === "source_task_id");
       const hasProjectId = cols.some((c) => c.name === "project_id");
+      const hasExecutionProfile = cols.some((c) => c.name === "execution_profile");
+      const hasDeliverablesJson = cols.some((c) => c.name === "deliverables_json");
       const sourceTaskIdExpr = hasSourceTaskId ? "source_task_id" : "NULL AS source_task_id";
       const projectIdExpr = hasProjectId ? "project_id" : "NULL AS project_id";
+      const executionProfileExpr = hasExecutionProfile
+        ? "CASE WHEN execution_profile IN ('read_only','code_write','ops') THEN execution_profile ELSE 'code_write' END"
+        : "'code_write' AS execution_profile";
+      const deliverablesJsonExpr = hasDeliverablesJson ? "deliverables_json" : "NULL AS deliverables_json";
       db.exec(`
         INSERT INTO ${newTable} (
           id, title, description, department_id, assigned_agent_id,
-          project_id, status, priority, task_type, project_path, result,
-          started_at, completed_at, created_at, updated_at, source_task_id
+          project_id, status, execution_profile, priority, task_type, project_path, result,
+          deliverables_json, started_at, completed_at, created_at, updated_at, source_task_id
         )
         SELECT
           id, title, description, department_id, assigned_agent_id,
           ${projectIdExpr},
           CASE
-            WHEN status IN ('inbox','planned','collaborating','in_progress','review','done','cancelled','pending')
+            WHEN status IN ('inbox','planned','collaborating','in_progress','review','done','cancelled','pending','integration_failed')
               THEN status
             ELSE 'inbox'
           END,
+          ${executionProfileExpr},
           priority, task_type, project_path, result,
+          ${deliverablesJsonExpr},
           started_at, completed_at, created_at, updated_at, ${sourceTaskIdExpr}
         FROM tasks;
       `);
@@ -1669,6 +1684,7 @@ if (agentCount === 0) {
     insertSetting.run("autoUpdateNoticePending", "false");
     insertSetting.run("oauthAutoSwap", "true");
     insertSetting.run("language", "en");
+    insertSetting.run("agent_language_lock", "en");
     insertSetting.run("defaultProvider", "claude");
     insertSetting.run("providerModelConfig", JSON.stringify({
       claude:      { model: "claude-opus-4-6", subModel: "claude-sonnet-4-6" },
@@ -1688,6 +1704,14 @@ if (agentCount === 0) {
   if (!hasLanguageSetting) {
     db.prepare("INSERT INTO settings (key, value) VALUES (?, ?)")
       .run("language", "en");
+  }
+
+  const hasAgentLanguageLock = db
+    .prepare("SELECT 1 FROM settings WHERE key = 'agent_language_lock' LIMIT 1")
+    .get() as { 1: number } | undefined;
+  if (!hasAgentLanguageLock) {
+    db.prepare("INSERT INTO settings (key, value) VALUES (?, ?)")
+      .run("agent_language_lock", "en");
   }
 
   const hasOAuthAutoSwapSetting = db

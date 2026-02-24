@@ -51,7 +51,8 @@ export interface MeetingPresence {
 }
 
 // Task
-export type TaskStatus = 'inbox' | 'planned' | 'collaborating' | 'in_progress' | 'review' | 'done' | 'pending' | 'cancelled';
+export type TaskStatus = 'inbox' | 'planned' | 'collaborating' | 'in_progress' | 'review' | 'done' | 'pending' | 'cancelled' | 'integration_failed';
+export type TaskExecutionProfile = 'read_only' | 'code_write' | 'ops';
 export type TaskType = 'general' | 'development' | 'design' | 'analysis' | 'presentation' | 'documentation';
 
 export interface Task {
@@ -63,10 +64,12 @@ export interface Task {
   assigned_agent?: Agent;
   project_id?: string | null;
   status: TaskStatus;
+  execution_profile?: TaskExecutionProfile;
   priority: number;
   task_type: TaskType;
   project_path: string | null;
   result: string | null;
+  deliverables_json?: string | null;
   started_at: number | null;
   completed_at: number | null;
   created_at: number;
@@ -161,6 +164,7 @@ export interface CompanyStats {
     collaborating: number;
     review: number;
     cancelled: number;
+    integration_failed?: number;
     completion_rate: number;
   };
   agents: {

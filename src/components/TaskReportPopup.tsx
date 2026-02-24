@@ -42,6 +42,7 @@ function statusClass(status: string): string {
   if (status === 'done') return 'bg-emerald-500/15 text-emerald-300';
   if (status === 'review') return 'bg-blue-500/15 text-blue-300';
   if (status === 'in_progress') return 'bg-amber-500/15 text-amber-300';
+  if (status === 'integration_failed') return 'bg-rose-500/15 text-rose-300';
   return 'bg-slate-700/70 text-slate-300';
 }
 
