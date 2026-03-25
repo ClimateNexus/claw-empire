@@ -6,22 +6,22 @@
 
 <p align="center">
   <strong>从CEO办公桌指挥您的AI代理帝国</strong><br>
-  一个本地优先的 AI 代理办公室模拟器，可将 <b>CLI</b>、<b>OAuth</b>、<b>API 连接</b> 的提供商（如 <b>Claude Code</b>、<b>Codex CLI</b>、<b>Gemini CLI</b>、<b>OpenCode</b>、<b>GitHub Copilot</b>、<b>Antigravity</b>）统一编排为自治虚拟公司
+  一个本地优先的 AI 代理办公室模拟器，可将 <b>CLI</b>、<b>OAuth</b>、<b>API 连接</b> 的提供商（如 <b>Claude Code</b>、<b>Codex CLI</b>、<b>Gemini CLI</b>、<b>OpenCode</b>、<b>Kimi Code</b>、<b>GitHub Copilot</b>、<b>Antigravity</b>）统一编排为自治虚拟公司
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-2.0.0-blue" alt="Releases" />
+  <img src="https://img.shields.io/badge/version-2.0.4-blue" alt="Releases" />
   <a href="https://github.com/GreenSheep01201/claw-empire/actions/workflows/ci.yml"><img src="https://github.com/GreenSheep01201/claw-empire/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
   <img src="https://img.shields.io/badge/node-%3E%3D22-brightgreen" alt="Node.js 22+" />
   <img src="https://img.shields.io/badge/license-Apache%202.0-orange" alt="License" />
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey" alt="Platform" />
-  <img src="https://img.shields.io/badge/AI-Claude%20%7C%20Codex%20%7C%20Gemini%20%7C%20OpenCode%20%7C%20Copilot%20%7C%20Antigravity-purple" alt="AI Agents" />
+  <img src="https://img.shields.io/badge/AI-Claude%20%7C%20Codex%20%7C%20Gemini%20%7C%20OpenCode%20%7C%20Kimi%20%7C%20Copilot%20%7C%20Antigravity-purple" alt="AI Agents" />
 </p>
 
 <p align="center">
   <a href="#快速开始">快速开始</a> &middot;
   <a href="#ai-installation-guide">AI 安装指南</a> &middot;
-  <a href="docs/releases/v2.0.0.md">发布说明</a> &middot;
+  <a href="docs/releases/v2.0.4.md">发布说明</a> &middot;
   <a href="#openclaw-integration">OpenClaw 集成</a> &middot;
   <a href="#direct-messenger-without-openclaw">直连消息渠道</a> &middot;
   <a href="#dollar-command-logic">$ 命令逻辑</a> &middot;
@@ -29,6 +29,7 @@
   <a href="#截图">截图</a> &middot;
   <a href="#技术栈">技术栈</a> &middot;
   <a href="#cli-提供商配置">提供商</a> &middot;
+  <a href="#docker-部署快速">Docker 部署</a> &middot;
   <a href="#安全性">安全性</a>
 </p>
 
@@ -68,37 +69,31 @@ Claw-Empire 将通过 **CLI**、**OAuth** 或 **直接 API Key** 连接的 AI �
 
 ---
 
-## 最新发布 (v2.0.0)
+## 最新发布 (v2.0.4)
 
-- **工作流 Pack 平台上线** - 新增 `development`、`report`、`web_research_report`、`novel`、`video_preprod`、`roleplay` 六类内置 Pack，并提供 Pack 化编排能力。
-- **办公室 Pack 运营强化** - 将 Pack 选择器整合到顶部栏，并为开发 Pack 以外场景启用独立的员工/部门/主题配置档案。
-- **Pack 员工与部门种子增强** - 增加多语言姓名与角色导向的种子预设，并提供同步工具以稳定落地到实际管理数据。
-- **消息路由多 Token 隔离** - 使用 `channel#tokenKey` 路由提示，在同渠道同目标 ID 场景下按 Token 精确回到正确会话。
-- **Telegram 多 Token 接收加固** - 按 Token 分离轮询与 offset 持久化，支持多个机器人并行稳定收发。
-- **`/new` 会话重置能力** - 在消息渠道发送 `/new` 可重置 direct-chat 会话绑定，并返回多语言确认后开启新对话。
-- **决策通知可读性 v2** - 优化企划组长摘要、选项预览与推荐选项展示，移动端阅读更清晰。
-- **回归测试覆盖扩展** - 补强 Token 感知路由、Telegram 接收、办公室 Pack 归一化/同步等关键路径测试。
-- **视频前期渲染链路稳定化** - 强化 `video_preprod` 的 `VIDEO_FINAL_RENDER` 流程，覆盖计划阶段种子创建、延后委派、stale 状态修复与重复触发防护。
-- **办公室 Pack 首次 hydration 与持久化** - 首次进入 Pack 时注入种子数据，hydrated 后切换为 DB 持久模式，稳定保留用户自定义（含 provider 修改）。
-- **报告输出策略升级（HTML + PPTX）** - 报告办公室默认同时产出 HTML 与 PPTX；`python-pptx` 仅在 PPT Team 不可用/硬失败时作为回退方案。
-- **既有运行时稳定性 Fix 集合** - 补强 worktree 分支冲突恢复、Claude `--no-tools` 参数保留，以及 YOLO/WebSocket 重试稳定性。
+- **Docker 部署现已成为正式支持路径** - 仓库现已提供面向生产的 `Dockerfile`、`docker-compose.yml`、`.dockerignore` 以及面向容器环境的运行时路径处理。
+- **中断执行后遗留的 `working` 代理会自动恢复** - lifecycle 启动与周期扫描现在会把没有活跃 `in_progress` 任务的 `working` 代理重置为 `idle`。
+- **设置 > API 现在支持官方 direct API 预设** - OpenCode Go 与 Bailian Coding Plan 预设会锁定正确的 Base URL、立即注入 fallback 模型，并使用显式的 refresh/retry 流程。
+- **Kimi Code 已实现端到端接入** - Kimi 已接入 CLI 执行、提供商标签、技能 learn/unlearn、prompt skills、video-preprod bootstrap，以及 provider 相关的 schema/runtime 检查。
+- **API 模型分配现在以 development 为默认起点，并扩展到已完成初始化的 office pack** - `development` 仍是默认基线，而已经 hydrate 到运行时状态的 office pack 也会一起出现在分配目标中。
+- **本地 E2E 验证现在更安全也更干净** - `pnpm run test:e2e` 会在 Playwright 运行前后重置隔离运行时，已有的 `8810` 本地服务器也只会在显式 opt-in 时才复用。
 
-- 详细说明: [`docs/releases/v2.0.0.md`](docs/releases/v2.0.0.md)
+- 详细说明: [`docs/releases/v2.0.4.md`](docs/releases/v2.0.4.md)
 - API 文档: [`docs/api.md`](docs/api.md), [`docs/openapi.json`](docs/openapi.json)
 - 安全策略: [`SECURITY.md`](SECURITY.md)
 
-## 办公室 Pack 档案 (v2.0.0)
+## 办公室 Pack 档案 (v2.0.1)
 
 每个办公室 Pack 都有不同的协作拓扑、命名种子与工作流偏好。
 
-| Pack | 核心侧重点 | 代表组织结构 |
-| --- | --- | --- |
-| `development` (`DEV`) | 保持向后兼容的默认研发基线 | 企划 / 开发 / 设计 / QA-QC / DevSecOps / 运营 |
-| `report` (`RPT`) | 结构化报告与文档交付 | 编辑企划室、调研引擎组、文档设计组、审校组 |
-| `web_research_report` (`WEB`) | 以来源采集与引用核验为核心的调研 | 调研战略室、爬取组、事实核验组 |
-| `novel` (`NOV`) | 以世界观、叙事和文风一致性为核心的创作 | 世界观组、叙事引擎组、角色美术组、语气审校组 |
-| `video_preprod` (`VID`) | 围绕概念/脚本/镜头清单/剪辑备注的前期策划 | 前期策划组、场景引擎组、美术摄影组、镜头审校组 |
-| `roleplay` (`RPG`) | 角色沉浸式对话与设定一致性 | 角色企划室、对话引擎组、演出美术组、角色审校组 |
+| Pack                          | 核心侧重点                                | 代表组织结构                                   |
+| ----------------------------- | ----------------------------------------- | ---------------------------------------------- |
+| `development` (`DEV`)         | 保持向后兼容的默认研发基线                | 企划 / 开发 / 设计 / QA-QC / DevSecOps / 运营  |
+| `report` (`RPT`)              | 结构化报告与文档交付                      | 编辑企划室、调研引擎组、文档设计组、审校组     |
+| `web_research_report` (`WEB`) | 以来源采集与引用核验为核心的调研          | 调研战略室、爬取组、事实核验组                 |
+| `novel` (`NOV`)               | 以世界观、叙事和文风一致性为核心的创作    | 世界观组、叙事引擎组、角色美术组、语气审校组   |
+| `video_preprod` (`VID`)       | 围绕概念/脚本/镜头清单/剪辑备注的前期策划 | 前期策划组、场景引擎组、美术摄影组、镜头审校组 |
+| `roleplay` (`RPG`)            | 角色沉浸式对话与设定一致性                | 角色企划室、对话引擎组、演出美术组、角色审校组 |
 
 ## 截图
 
@@ -126,7 +121,7 @@ Claw-Empire 将通过 **CLI**、**OAuth** 或 **直接 API Key** 连接的 AI �
 </td>
 <td width="50%">
 
-**多提供商 CLI** — 配置 Claude Code、Codex、Gemini CLI、OpenCode 并选择模型
+**多提供商 CLI** — 配置 Claude Code、Codex、Gemini CLI、OpenCode、Kimi Code 并选择模型
 
 <img src="Sample_Img/CLI.png" alt="CLI Tools Settings" width="100%" />
 </td>
@@ -202,33 +197,33 @@ Claw-Empire 将通过 **CLI**、**OAuth** 或 **直接 API Key** 连接的 AI �
 
 ## 功能特性
 
-| 功能                  | 描述                                                                                                                                 |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| **像素风格办公室**    | 动态办公室视图，代理可在 6 个部门之间行走、工作和参加会议                                                                            |
-| **工作流 Pack 档案**  | 内置 `development`、`report`、`web_research_report`、`novel`、`video_preprod`、`roleplay` 六类 Pack，可按 Pack 切换路由结构、QA 规则与输出模板 |
-| **办公室 Pack 档案**  | 支持按 Pack 独立管理部门拓扑、命名/主题种子，以及员工与部门数据（开发 Pack 维持既有 DB 基线行为）                                   |
-| **看板任务面板**      | 完整任务生命周期 — 收件箱、已计划、协作中、进行中、审阅中、已完成 — 支持拖拽操作                                                     |
-| **CEO 聊天与指令**    | 与团队负责人直接沟通；`$` 指令支持会议选择与项目路径/上下文路由（`project_path`、`project_context`）                                 |
-| **多提供商支持**      | Claude Code、Codex CLI、Gemini CLI、OpenCode、Antigravity — 统一仪表板管理                                                           |
-| **外部 API 提供商**   | 通过设置 > API 选项卡将代理连接到外部 LLM API（OpenAI、Anthropic、Google、Ollama、OpenRouter、Together、Groq、Cerebras、自定义端点） |
-| **OAuth 集成**        | GitHub 与 Google OAuth，AES 加密令牌本地存储于 SQLite                                                                                |
-| **实时 WebSocket**    | 实时状态更新、活动动态及代理状态同步                                                                                                 |
-| **活跃代理控制**      | 查看工作中代理的进程/活动/空闲元数据，并可对卡住任务执行强制停止                                                                     |
-| **任务报告系统**      | 完成报告弹窗、历史列表、团队报告详情与规划负责人最终汇总归档                                                                         |
-| **员工管理**          | 员工招聘、编辑、删除，支持多语言姓名、部门/职级/提供商选择及性格设定                                                                 |
-| **代理排名与经验值**  | 代理完成任务可获得经验值，排行榜追踪顶尖表现者                                                                                       |
-| **技能库**            | 600+ 分类技能（前端、后端、设计、AI、DevOps、安全等），支持自定义技能上传                                                            |
-| **会议系统**          | 支持计划内及临时会议，AI 生成纪要并支持多轮审阅                                                                                      |
-| **Git Worktree 隔离** | 每个代理在独立的 git 分支中工作，仅在 CEO 批准后合并                                                                                 |
-| **多语言界面**        | 英语、韩语、日语、中文 — 自动检测或手动设置                                                                                          |
-| **即时通讯集成**      | Telegram、Discord、Slack 等 — 通过内置直连频道会话发送 `$` CEO 指令并接收任务更新（OpenClaw 可选）                                   |
-| **PowerPoint 导出**   | 从会议纪要和报告生成演示文稿幻灯片                                                                                                   |
-| **通信 QA 脚本**      | 内置 `test:comm:*` 脚本，可带重试与证据日志验证 CLI/OAuth/API 连通性                                                                 |
-| **应用内更新提示**    | 检查 GitHub 最新发布，发现新版本时在顶部显示含 OS 区分 `git pull` 指引和发布说明链接的横幅                                           |
-| **部门管理**          | 规划、开发、设计、QA/QC、DevSecOps、运营 — 专用管理选项卡支持箭头/拖拽排序编辑                                                       |
-| **员工手动指派**      | 为项目指定特定员工后，会议和任务委派仅针对指定员工运行                                                                               |
-| **精灵注册安全防护**  | 通过 `409 sprite_number_exists` 响应防止重复精灵编号文件覆盖                                                                         |
-| **自定义技能上传**    | 通过 UI 上传 `.md` 技能文件为 CLI 代表培训自定义技能，配有黑板教室动画和管理界面                                                     |
+| 功能                  | 描述                                                                                                                                                                              |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **像素风格办公室**    | 动态办公室视图，代理可在 6 个部门之间行走、工作和参加会议                                                                                                                         |
+| **工作流 Pack 档案**  | 内置 `development`、`report`、`web_research_report`、`novel`、`video_preprod`、`roleplay` 六类 Pack，可按 Pack 切换路由结构、QA 规则与输出模板                                    |
+| **办公室 Pack 档案**  | 支持按 Pack 独立管理部门拓扑、命名/主题种子，以及员工与部门数据（开发 Pack 维持既有 DB 基线行为）                                                                                 |
+| **看板任务面板**      | 完整任务生命周期 — 收件箱、已计划、协作中、进行中、审阅中、已完成 — 支持拖拽操作                                                                                                  |
+| **CEO 聊天与指令**    | 与团队负责人直接沟通；`$` 指令支持会议选择与项目路径/上下文路由（`project_path`、`project_context`）                                                                              |
+| **多提供商支持**      | Claude Code、Codex CLI、Gemini CLI、OpenCode、Kimi Code、Antigravity — 统一仪表板管理                                                                                             |
+| **外部 API 提供商**   | 通过设置 > API 选项卡将代理连接到外部 LLM API（OpenAI、Anthropic、Google、Ollama、OpenRouter、Together、Groq、Cerebras、自定义端点），并可直接使用 OpenCode Go / Bailian 官方预设 |
+| **OAuth 集成**        | GitHub 与 Google OAuth，AES 加密令牌本地存储于 SQLite                                                                                                                             |
+| **实时 WebSocket**    | 实时状态更新、活动动态及代理状态同步                                                                                                                                              |
+| **活跃代理控制**      | 查看工作中代理的进程/活动/空闲元数据，并可对卡住任务执行强制停止                                                                                                                  |
+| **任务报告系统**      | 完成报告弹窗、历史列表、团队报告详情与规划负责人最终汇总归档                                                                                                                      |
+| **员工管理**          | 员工招聘、编辑、删除，支持多语言姓名、部门/职级/提供商选择及性格设定                                                                                                              |
+| **代理排名与经验值**  | 代理完成任务可获得经验值，排行榜追踪顶尖表现者                                                                                                                                    |
+| **技能库**            | 600+ 分类技能（前端、后端、设计、AI、DevOps、安全等），支持自定义技能上传                                                                                                         |
+| **会议系统**          | 支持计划内及临时会议，AI 生成纪要并支持多轮审阅                                                                                                                                   |
+| **Git Worktree 隔离** | 每个代理在独立的 git 分支中工作，仅在 CEO 批准后合并                                                                                                                              |
+| **多语言界面**        | 英语、韩语、日语、中文 — 自动检测或手动设置                                                                                                                                       |
+| **即时通讯集成**      | Telegram、Discord、Slack 等 — 通过内置直连频道会话发送 `$` CEO 指令并接收任务更新（OpenClaw 可选）                                                                                |
+| **PowerPoint 导出**   | 从会议纪要和报告生成演示文稿幻灯片                                                                                                                                                |
+| **通信 QA 脚本**      | 内置 `test:comm:*` 脚本，可带重试与证据日志验证 CLI/OAuth/API 连通性                                                                                                              |
+| **应用内更新提示**    | 检查 GitHub 最新发布，发现新版本时在顶部显示含 OS 区分 `git pull` 指引和发布说明链接的横幅                                                                                        |
+| **部门管理**          | 规划、开发、设计、QA/QC、DevSecOps、运营 — 专用管理选项卡支持箭头/拖拽排序编辑                                                                                                    |
+| **员工手动指派**      | 为项目指定特定员工后，会议和任务委派仅针对指定员工运行                                                                                                                            |
+| **精灵注册安全防护**  | 通过 `409 sprite_number_exists` 响应防止重复精灵编号文件覆盖                                                                                                                      |
+| **自定义技能上传**    | 通过 UI 上传 `.md` 技能文件为 CLI 代表培训自定义技能，配有黑板教室动画和管理界面                                                                                                  |
 
 ---
 
@@ -375,6 +370,58 @@ curl -X POST http://127.0.0.1:8790/api/inbox \
 ---
 
 ## 快速开始
+
+## Docker 部署（快速）
+
+当前仓库已提供面向生产的 Docker 默认配置：
+
+- 默认以**非 root 用户**运行（`app`，uid/gid `10001`）
+- 内置运行所需工具（`git`、`bash`、`openssh-client`）
+- 使用标准文件名：`docker-compose.yml` + `Dockerfile`
+- 运行数据落盘到 `./data`（已加入 git 忽略）
+
+### 1）准备环境变量文件
+
+```bash
+cp .env.example .env.docker
+```
+
+创建 `.env.docker.private`（仅本机保存的敏感配置）：
+
+```bash
+cat > .env.docker.private <<'EOF'
+# Claude Code 兼容端点
+ANTHROPIC_BASE_URL=https://api.minimaxi.com/anthropic
+ANTHROPIC_API_KEY=YOUR_ANTHROPIC_API_KEY
+EOF
+chmod 600 .env.docker.private
+```
+
+> `.env.docker*` 已被 git 忽略（规则 `.env.*`），默认不会提交 token。
+
+### 2）启动
+
+```bash
+docker compose up -d --build
+```
+
+### 3）验证
+
+```bash
+docker ps --filter name=claw-empire
+docker logs -f claw-empire
+```
+
+访问：`http://127.0.0.1:8790`
+
+### 可选：推送镜像到 GHCR
+
+```bash
+# 需要 packages write 权限的 GitHub Token
+echo "<GITHUB_TOKEN_WITH_PACKAGES_WRITE>" | docker login ghcr.io -u <github-user> --password-stdin
+docker tag claw-empire-claw-empire:latest ghcr.io/<github-user>/claw-empire:latest
+docker push ghcr.io/<github-user>/claw-empire:latest
+```
 
 ### 环境要求
 
@@ -635,6 +682,8 @@ curl -fsS http://127.0.0.1:8790/healthz
 5. `pnpm exec playwright install --with-deps`
 6. `pnpm run test:ci`（`test:web --coverage` + `test:api --coverage` + `test:e2e`）
 
+说明：`pnpm run test:e2e` 现在会启动隔离的 `.tmp/e2e-runtime` 数据库，并在执行结束后再次清理。只有在你明确想复用已运行的本地 `8810` 服务时，才设置 `PW_REUSE_EXISTING_SERVER=1`。
+
 PR 前本地建议校验：
 
 ```bash
@@ -693,6 +742,23 @@ QA_API_AUTH_TOKEN="<API_AUTH_TOKEN>" pnpm run test:qa:project-path
 
 ## 提供商配置（CLI / OAuth / API）
 
+### 官方 API 预设
+
+现在可在 **设置 > API** 选项卡中直接添加以下 4 个官方 direct API 预设：
+
+- `OpenCode Go (OpenAI)` -> `https://opencode.ai/zen/go/v1`
+- `OpenCode Go (Anthropic)` -> `https://opencode.ai/zen/go/v1`
+- `Bailian Coding Plan (OpenAI)` -> `https://coding-intl.dashscope.aliyuncs.com/v1`
+- `Bailian Coding Plan (Anthropic)` -> `https://coding-intl.dashscope.aliyuncs.com/apps/anthropic`
+
+说明：
+
+- Bailian Coding Plan API Key 必须以 `sk-sp-` 开头。
+- 这些预设会在保存后立即写入 fallback 模型列表，因此即使 live `/models` 发现失败或不完整，也能马上分配给代理。
+- direct API 预设使用 `glm-5`、`kimi-k2.5`、`minimax-m2.5` 这类真实 endpoint model id，不使用 `opencode-go/<model-id>` 这类 OpenCode CLI 模型 ID。
+- Bailian Coding Plan 密钥是面向交互式编码工具流程说明的密钥，在其他环境复用前请先阅读官方文档。
+- assign 弹窗会以 `development` 作为默认基线，同时把已完成初始设置并已 hydrate 的 office pack 一并显示出来。
+
 Claw-Empire 支持三种提供商接入路径：
 
 - **CLI 工具** — 安装本地 CLI 并通过本地进程执行任务
@@ -701,12 +767,13 @@ Claw-Empire 支持三种提供商接入路径：
 
 若使用 CLI 模式，请至少安装其中一款：
 
-| 提供商                                                        | 安装方式                             | 认证                              |
-| ------------------------------------------------------------- | ------------------------------------ | --------------------------------- |
-| [Claude Code](https://docs.anthropic.com/en/docs/claude-code) | `npm i -g @anthropic-ai/claude-code` | `claude`（按提示操作）            |
-| [Codex CLI](https://github.com/openai/codex)                  | `npm i -g @openai/codex`             | 在 `.env` 中设置 `OPENAI_API_KEY` |
-| [Gemini CLI](https://github.com/google-gemini/gemini-cli)     | `npm i -g @google/gemini-cli`        | 通过设置面板进行 OAuth 认证       |
-| [OpenCode](https://github.com/opencode-ai/opencode)           | `npm i -g opencode`                  | 按提供商要求配置                  |
+| 提供商                                                        | 安装方式                                 | 认证                              |
+| ------------------------------------------------------------- | ---------------------------------------- | --------------------------------- |
+| [Claude Code](https://docs.anthropic.com/en/docs/claude-code) | `npm i -g @anthropic-ai/claude-code`     | `claude`（按提示操作）            |
+| [Codex CLI](https://github.com/openai/codex)                  | `npm i -g @openai/codex`                 | 在 `.env` 中设置 `OPENAI_API_KEY` |
+| [Gemini CLI](https://github.com/google-gemini/gemini-cli)     | `npm i -g @google/gemini-cli`            | 通过设置面板进行 OAuth 认证       |
+| [OpenCode](https://github.com/opencode-ai/opencode)           | `npm i -g opencode`                      | 按提供商要求配置                  |
+| [Kimi Code](https://github.com/MoonshotAI/kimi-cli)           | `uv tool install --python 3.13 kimi-cli` | `kimi auth login`                 |
 
 在应用内的 **设置 > CLI 工具** 面板中配置提供商和模型。
 

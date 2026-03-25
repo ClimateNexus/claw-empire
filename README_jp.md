@@ -6,22 +6,22 @@
 
 <p align="center">
   <strong>CEOデスクからAIエージェント帝国を指揮しよう</strong><br>
-  <b>CLI</b>、<b>OAuth</b>、<b>API連携</b>プロバイダー（<b>Claude Code</b>、<b>Codex CLI</b>、<b>Gemini CLI</b>、<b>OpenCode</b>、<b>GitHub Copilot</b>、<b>Antigravity</b> など）を自律エージェントの仮想企業として統合運用するローカルファーストAIエージェントオフィスシミュレーター
+  <b>CLI</b>、<b>OAuth</b>、<b>API連携</b>プロバイダー（<b>Claude Code</b>、<b>Codex CLI</b>、<b>Gemini CLI</b>、<b>OpenCode</b>、<b>Kimi Code</b>、<b>GitHub Copilot</b>、<b>Antigravity</b> など）を自律エージェントの仮想企業として統合運用するローカルファーストAIエージェントオフィスシミュレーター
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-2.0.0-blue" alt="Releases" />
+  <img src="https://img.shields.io/badge/version-2.0.4-blue" alt="Releases" />
   <a href="https://github.com/GreenSheep01201/claw-empire/actions/workflows/ci.yml"><img src="https://github.com/GreenSheep01201/claw-empire/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
   <img src="https://img.shields.io/badge/node-%3E%3D22-brightgreen" alt="Node.js 22+" />
   <img src="https://img.shields.io/badge/license-Apache%202.0-orange" alt="License" />
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey" alt="Platform" />
-  <img src="https://img.shields.io/badge/AI-Claude%20%7C%20Codex%20%7C%20Gemini%20%7C%20OpenCode%20%7C%20Copilot%20%7C%20Antigravity-purple" alt="AI Agents" />
+  <img src="https://img.shields.io/badge/AI-Claude%20%7C%20Codex%20%7C%20Gemini%20%7C%20OpenCode%20%7C%20Kimi%20%7C%20Copilot%20%7C%20Antigravity-purple" alt="AI Agents" />
 </p>
 
 <p align="center">
   <a href="#クイックスタート">クイックスタート</a> &middot;
   <a href="#ai-installation-guide">AIインストール</a> &middot;
-  <a href="docs/releases/v2.0.0.md">リリースノート</a> &middot;
+  <a href="docs/releases/v2.0.4.md">リリースノート</a> &middot;
   <a href="#openclaw-integration">OpenClaw連携</a> &middot;
   <a href="#direct-messenger-without-openclaw">直接メッセンジャー</a> &middot;
   <a href="#dollar-command-logic">$ コマンド</a> &middot;
@@ -29,6 +29,7 @@
   <a href="#スクリーンショット">スクリーンショット</a> &middot;
   <a href="#技術スタック">技術スタック</a> &middot;
   <a href="#cliプロバイダーの設定">プロバイダー</a> &middot;
+  <a href="#dockerデプロイクイック">Dockerデプロイ</a> &middot;
   <a href="#セキュリティ">セキュリティ</a>
 </p>
 
@@ -68,37 +69,31 @@ Claw-Empireは **CLI**、**OAuth**、**直接APIキー** で接続されたAIコ
 
 ---
 
-## 最新リリース (v2.0.0)
+## 最新リリース (v2.0.4)
 
-- **ワークフローパック基盤を導入** - `development` / `report` / `web_research_report` / `novel` / `video_preprod` / `roleplay` を標準パックとして追加し、パック対応オーケストレーションを実装しました。
-- **オフィスパック運用を強化** - パック選択をヘッダーに統合し、開発パック以外はパックごとの独立プロファイル（エージェント/部署/テーマ）で管理できるようにしました。
-- **パック別スタッフ/部署シードを拡張** - 多言語名・役割ベースのシードプリセットと同期ユーティリティを追加し、実データ反映の安定性を向上しました。
-- **メッセンジャーのマルチトークン分離** - `channel#tokenKey` ヒントによって同一チャネル/同一 target ID でもトークン別に正しいセッションへ返信を固定します。
-- **Telegram 受信のマルチトークン安定化** - トークン単位でポーリング経路とオフセットを分離し、複数 Bot を並列で安全に運用できます。
-- **`/new` によるセッション初期化** - メッセンジャーで `/new` を送ると direct-chat バインディングをリセットし、多言語 ACK とともに新しい会話を開始します。
-- **意思決定通知の可読性 v2** - 企画リード要約、選択肢プレビュー、推奨選択肢表示をより短く明確に整理しました。
-- **回帰テストを拡張** - トークン認識ルーティング、Telegram 受信、オフィスパック正規化/同期のテストカバレッジを強化しました。
-- **映像プリプロのレンダーフロー安定化** - `video_preprod` の `VIDEO_FINAL_RENDER` を、計画時シード作成・遅延委任・stale 状態復旧・重複トリガー防止まで強化しました。
-- **オフィスパック初回 hydration と永続化** - パック初回利用時にシードを投入し、hydrated 後は DB ベース運用へ固定してユーザーカスタム（プロバイダー変更を含む）を保持します。
-- **レポート出力ポリシー強化 (HTML + PPTX)** - レポートオフィスの出力を HTML+PPTX 同時生成に統一し、`python-pptx` は PPT Team 不可/ハード失敗時のみフォールバック許可にしました。
-- **既存ランタイム安定化 Fix** - worktree ブランチ競合復旧、Claude `--no-tools` 引数保持、YOLO/WebSocket リトライ安定化を反映しました。
+- **Dockerデプロイが正式な運用パスとして追加されました** - プロダクション向け `Dockerfile`、`docker-compose.yml`、`.dockerignore`、コンテナ環境向けランタイムパス整理が含まれます。
+- **中断後に `working` のまま残ったエージェントを自動復旧します** - lifecycle の起動時/定期スイープが、生きた `in_progress` タスクを持たない `working` エージェントを `idle` に戻します。
+- **Settings > API で公式 direct API プリセットが使えるようになりました** - OpenCode Go と Bailian Coding Plan のプリセットが Base URL 固定、fallback モデル初期化、明示的な refresh/retry 動線を提供します。
+- **Kimi Code が end-to-end でサポートされました** - CLI 実行、プロバイダー表示、skills learn/unlearn、prompt skills、video-preprod bootstrap、既存 schema/runtime の provider チェックまで接続されています。
+- **API モデル割り当ては development を起点に、初期セットアップ済みの office pack まで広がります** - `development` を既定の基準線として保ちつつ、すでに hydrate 済みの office pack も割り当て対象に含まれます。
+- **ローカル E2E 検証がより安全でクリーンになりました** - `pnpm run test:e2e` は Playwright 実行の前後で隔離ランタイムを初期化し、既存の `8810` サーバー再利用も明示的に opt-in した場合のみ有効です。
 
-- 詳細: [`docs/releases/v2.0.0.md`](docs/releases/v2.0.0.md)
+- 詳細: [`docs/releases/v2.0.4.md`](docs/releases/v2.0.4.md)
 - APIドキュメント: [`docs/api.md`](docs/api.md), [`docs/openapi.json`](docs/openapi.json)
 - セキュリティポリシー: [`SECURITY.md`](SECURITY.md)
 
-## オフィスパックプロファイル (v2.0.0)
+## オフィスパックプロファイル (v2.0.1)
 
 各オフィスパックは、協業構造・命名シード・ワークフロー特性が異なるプロファイルとして動作します。
 
-| パック | 中核フォーカス | 代表的な組織構成 |
-| --- | --- | --- |
-| `development` (`DEV`) | 後方互換を維持する標準開発ベースライン | 企画 / 開発 / デザイン / QA-QC / DevSecOps / 運用 |
-| `report` (`RPT`) | 構造化レポートと文書成果物の作成 | 編集企画室、リサーチエンジン、ドキュメントデザイン、レビュー班 |
-| `web_research_report` (`WEB`) | 情報源収集と引用根拠検証を重視した調査 | 調査戦略室、クロール班、ファクトチェック |
-| `novel` (`NOV`) | 世界観・物語・文体トーンの一貫性重視 | 世界観室、物語エンジン、キャラアート、トーン検証 |
-| `video_preprod` (`VID`) | コンセプト/台本/ショットリスト/編集ノートのプリプロ品質 | プリプロ班、シーン設計、アート撮影、カット検証 |
-| `roleplay` (`RPG`) | キャラになりきる会話没入と設定一貫性 | キャラ企画室、会話エンジン、演出アート、キャラ検証 |
+| パック                        | 中核フォーカス                                          | 代表的な組織構成                                               |
+| ----------------------------- | ------------------------------------------------------- | -------------------------------------------------------------- |
+| `development` (`DEV`)         | 後方互換を維持する標準開発ベースライン                  | 企画 / 開発 / デザイン / QA-QC / DevSecOps / 運用              |
+| `report` (`RPT`)              | 構造化レポートと文書成果物の作成                        | 編集企画室、リサーチエンジン、ドキュメントデザイン、レビュー班 |
+| `web_research_report` (`WEB`) | 情報源収集と引用根拠検証を重視した調査                  | 調査戦略室、クロール班、ファクトチェック                       |
+| `novel` (`NOV`)               | 世界観・物語・文体トーンの一貫性重視                    | 世界観室、物語エンジン、キャラアート、トーン検証               |
+| `video_preprod` (`VID`)       | コンセプト/台本/ショットリスト/編集ノートのプリプロ品質 | プリプロ班、シーン設計、アート撮影、カット検証                 |
+| `roleplay` (`RPG`)            | キャラになりきる会話没入と設定一貫性                    | キャラ企画室、会話エンジン、演出アート、キャラ検証             |
 
 ## スクリーンショット
 
@@ -126,7 +121,7 @@ Claw-Empireは **CLI**、**OAuth**、**直接APIキー** で接続されたAIコ
 </td>
 <td width="50%">
 
-**マルチプロバイダーCLI** — Claude Code、Codex、Gemini CLI、OpenCodeをモデル選択付きで設定
+**マルチプロバイダーCLI** — Claude Code、Codex、Gemini CLI、OpenCode、Kimi Code をモデル選択付きで設定
 
 <img src="Sample_Img/CLI.png" alt="CLI Tools Settings" width="100%" />
 </td>
@@ -202,33 +197,33 @@ Claw-Empireは **CLI**、**OAuth**、**直接APIキー** で接続されたAIコ
 
 ## 機能一覧
 
-| 機能                            | 説明                                                                                                                                         |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| **ピクセルアートオフィス**      | 6つの部署でエージェントが歩き回り、作業し、会議に参加するアニメーション付きオフィスビュー                                                    |
-| **ワークフローパックプロファイル** | `development` / `report` / `web_research_report` / `novel` / `video_preprod` / `roleplay` の6種で、ルーティングスキーマ・QAルール・出力テンプレートを切り替え可能 |
-| **オフィスパックプロファイル**  | パック単位で部署トポロジー、命名/テーマシード、社員・部署データを分離運用（開発パックは既存DB基準線を維持）                                 |
-| **カンバンタスクボード**        | 受信箱、計画中、協議中、進行中、レビュー中、完了 — ドラッグ＆ドロップ対応の完全なタスクライフサイクル管理                                    |
-| **CEOチャット＆ディレクティブ** | チームリーダーへの直接コミュニケーション；`$` ディレクティブで会議選択と作業パス/コンテキスト（`project_path`、`project_context`）を指定可能 |
-| **マルチプロバイダー対応**      | Claude Code、Codex CLI、Gemini CLI、OpenCode、Antigravity — すべて一つのダッシュボードから管理                                               |
-| **外部APIプロバイダー**         | 設定 > APIタブからエージェントを外部LLM API（OpenAI、Anthropic、Google、Ollama、OpenRouter、Together、Groq、Cerebras、カスタム）に接続       |
-| **OAuth連携**                   | ローカルSQLiteへのAES暗号化トークンストレージによるGitHub・Google OAuth                                                                      |
-| **リアルタイムWebSocket**       | ライブステータス更新、アクティビティフィード、エージェント状態のリアルタイム同期                                                             |
-| **アクティブエージェント制御**  | 作業中エージェントのプロセス/活動/アイドル情報を可視化し、スタックしたタスクを強制停止                                                       |
-| **タスクレポートシステム**      | 完了ポップアップ、レポート履歴、チーム別詳細、企画リード統合アーカイブ                                                                       |
-| **社員管理**                    | 社員の採用・編集・削除、多言語名、部署・役職・プロバイダー選択および性格設定に対応                                                           |
-| **エージェントランキング＆XP**  | タスク完了でXPを獲得するエージェント；上位パフォーマーを追跡するランキングボード                                                             |
-| **スキルライブラリ**            | Frontend、Backend、Design、AI、DevOps、Securityなど600以上のカテゴリ別スキル、カスタムスキルアップロード対応                                 |
-| **ミーティングシステム**        | 予定・臨時ミーティング対応；AIによる議事録自動生成と複数ラウンドレビュー機能                                                                 |
-| **Git Worktree分離**            | 各エージェントは独立したgitブランチで作業し、CEO承認後にのみマージ                                                                           |
-| **多言語UI**                    | 英語、韓国語、日本語、中国語 — 自動検出または手動設定                                                                                        |
-| **メッセンジャー連携**          | Telegram、Discord、Slack等 — 内蔵の直接チャネルセッション経由で `$` CEOディレクティブ送信＆更新受信（OpenClawは任意）                        |
-| **PowerPointエクスポート**      | 議事録やレポートからプレゼンテーションスライドを自動生成                                                                                     |
-| **通信QAスクリプト**            | `test:comm:*` スクリプトでCLI/OAuth/API疎通を再試行・証跡ログ付きで検証                                                                      |
-| **インアプリ更新通知**          | GitHub 最新リリースを確認し、新バージョンがある場合にOS別 `git pull` 手順とリリースノートリンクを上部バナー表示                              |
-| **部署管理**                    | 企画、開発、デザイン、QA/QC、DevSecOps、オペレーション — 専用管理タブで矢印/ドラッグ＆ドロップ並び順編集が可能                               |
-| **社員手動割り当て**            | プロジェクトに特定社員を指定すると、会議やタスク委任で指定社員のみを対象に運用                                                               |
-| **スプライト登録安全装置**      | 重複スプライト番号ファイルの上書きを `409 sprite_number_exists` レスポンスで防止                                                             |
-| **カスタムスキルアップロード**  | UIから `.md` スキルファイルをアップロードしてCLI代表にカスタムスキルを学習させる。黒板教室アニメーションと管理画面付き                       |
+| 機能                               | 説明                                                                                                                                                                                       |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **ピクセルアートオフィス**         | 6つの部署でエージェントが歩き回り、作業し、会議に参加するアニメーション付きオフィスビュー                                                                                                  |
+| **ワークフローパックプロファイル** | `development` / `report` / `web_research_report` / `novel` / `video_preprod` / `roleplay` の6種で、ルーティングスキーマ・QAルール・出力テンプレートを切り替え可能                          |
+| **オフィスパックプロファイル**     | パック単位で部署トポロジー、命名/テーマシード、社員・部署データを分離運用（開発パックは既存DB基準線を維持）                                                                                |
+| **カンバンタスクボード**           | 受信箱、計画中、協議中、進行中、レビュー中、完了 — ドラッグ＆ドロップ対応の完全なタスクライフサイクル管理                                                                                  |
+| **CEOチャット＆ディレクティブ**    | チームリーダーへの直接コミュニケーション；`$` ディレクティブで会議選択と作業パス/コンテキスト（`project_path`、`project_context`）を指定可能                                               |
+| **マルチプロバイダー対応**         | Claude Code、Codex CLI、Gemini CLI、OpenCode、Kimi Code、Antigravity — すべて一つのダッシュボードから管理                                                                                  |
+| **外部APIプロバイダー**            | 設定 > APIタブからエージェントを外部LLM API（OpenAI、Anthropic、Google、Ollama、OpenRouter、Together、Groq、Cerebras、カスタム）に接続し、OpenCode Go / Bailian の公式プリセットも利用可能 |
+| **OAuth連携**                      | ローカルSQLiteへのAES暗号化トークンストレージによるGitHub・Google OAuth                                                                                                                    |
+| **リアルタイムWebSocket**          | ライブステータス更新、アクティビティフィード、エージェント状態のリアルタイム同期                                                                                                           |
+| **アクティブエージェント制御**     | 作業中エージェントのプロセス/活動/アイドル情報を可視化し、スタックしたタスクを強制停止                                                                                                     |
+| **タスクレポートシステム**         | 完了ポップアップ、レポート履歴、チーム別詳細、企画リード統合アーカイブ                                                                                                                     |
+| **社員管理**                       | 社員の採用・編集・削除、多言語名、部署・役職・プロバイダー選択および性格設定に対応                                                                                                         |
+| **エージェントランキング＆XP**     | タスク完了でXPを獲得するエージェント；上位パフォーマーを追跡するランキングボード                                                                                                           |
+| **スキルライブラリ**               | Frontend、Backend、Design、AI、DevOps、Securityなど600以上のカテゴリ別スキル、カスタムスキルアップロード対応                                                                               |
+| **ミーティングシステム**           | 予定・臨時ミーティング対応；AIによる議事録自動生成と複数ラウンドレビュー機能                                                                                                               |
+| **Git Worktree分離**               | 各エージェントは独立したgitブランチで作業し、CEO承認後にのみマージ                                                                                                                         |
+| **多言語UI**                       | 英語、韓国語、日本語、中国語 — 自動検出または手動設定                                                                                                                                      |
+| **メッセンジャー連携**             | Telegram、Discord、Slack等 — 内蔵の直接チャネルセッション経由で `$` CEOディレクティブ送信＆更新受信（OpenClawは任意）                                                                      |
+| **PowerPointエクスポート**         | 議事録やレポートからプレゼンテーションスライドを自動生成                                                                                                                                   |
+| **通信QAスクリプト**               | `test:comm:*` スクリプトでCLI/OAuth/API疎通を再試行・証跡ログ付きで検証                                                                                                                    |
+| **インアプリ更新通知**             | GitHub 最新リリースを確認し、新バージョンがある場合にOS別 `git pull` 手順とリリースノートリンクを上部バナー表示                                                                            |
+| **部署管理**                       | 企画、開発、デザイン、QA/QC、DevSecOps、オペレーション — 専用管理タブで矢印/ドラッグ＆ドロップ並び順編集が可能                                                                             |
+| **社員手動割り当て**               | プロジェクトに特定社員を指定すると、会議やタスク委任で指定社員のみを対象に運用                                                                                                             |
+| **スプライト登録安全装置**         | 重複スプライト番号ファイルの上書きを `409 sprite_number_exists` レスポンスで防止                                                                                                           |
+| **カスタムスキルアップロード**     | UIから `.md` スキルファイルをアップロードしてCLI代表にカスタムスキルを学習させる。黒板教室アニメーションと管理画面付き                                                                     |
 
 ---
 
@@ -375,6 +370,58 @@ OpenClawを使わなくても、Claw-Empire単体でメッセンジャーチャ�
 ---
 
 ## クイックスタート
+
+## Dockerデプロイ（クイック）
+
+このリポジトリは本番運用向けの Docker 既定設定を同梱しています。
+
+- **非rootユーザー**（`app`, uid/gid `10001`）で実行
+- 必須ツール（`git` / `bash` / `openssh-client`）を同梱
+- 標準ファイル名 `docker-compose.yml` + `Dockerfile` を使用
+- 実行データは `./data` に永続化（gitignore 済み）
+
+### 1) 環境ファイル準備
+
+```bash
+cp .env.example .env.docker
+```
+
+機密値は `.env.docker.private` に保存（ローカルのみ）：
+
+```bash
+cat > .env.docker.private <<'EOF'
+# Claude Code 互換エンドポイント
+ANTHROPIC_BASE_URL=https://api.minimaxi.com/anthropic
+ANTHROPIC_API_KEY=YOUR_ANTHROPIC_API_KEY
+EOF
+chmod 600 .env.docker.private
+```
+
+> `.env.docker*` は `.env.*` ルールで git 管理対象外です。
+
+### 2) 起動
+
+```bash
+docker compose up -d --build
+```
+
+### 3) 確認
+
+```bash
+docker ps --filter name=claw-empire
+docker logs -f claw-empire
+```
+
+アクセス: `http://127.0.0.1:8790`
+
+### 任意: GHCR へイメージ公開
+
+```bash
+# packages write 権限付き GitHub Token が必要
+echo "<GITHUB_TOKEN_WITH_PACKAGES_WRITE>" | docker login ghcr.io -u <github-user> --password-stdin
+docker tag claw-empire-claw-empire:latest ghcr.io/<github-user>/claw-empire:latest
+docker push ghcr.io/<github-user>/claw-empire:latest
+```
 
 ### 前提条件
 
@@ -635,6 +682,8 @@ curl -fsS http://127.0.0.1:8790/healthz
 5. `pnpm exec playwright install --with-deps`
 6. `pnpm run test:ci`（`test:web --coverage` + `test:api --coverage` + `test:e2e`）
 
+注: `pnpm run test:e2e` は隔離された `.tmp/e2e-runtime` DB を起動し、実行後に再度クリアします。すでに起動しているローカル `8810` サーバーを意図的に再利用したい場合だけ `PW_REUSE_EXISTING_SERVER=1` を設定してください。
+
 PR 前のローカル推奨チェック:
 
 ```bash
@@ -693,6 +742,23 @@ GitHub により新しいリリースが公開されると、Claw-Empire は UI 
 
 ## プロバイダー設定（CLI / OAuth / API）
 
+### 公式 API プリセット
+
+**Settings > API** タブでは、次の4つの公式 direct API プリセットをすぐに追加できます。
+
+- `OpenCode Go (OpenAI)` -> `https://opencode.ai/zen/go/v1`
+- `OpenCode Go (Anthropic)` -> `https://opencode.ai/zen/go/v1`
+- `Bailian Coding Plan (OpenAI)` -> `https://coding-intl.dashscope.aliyuncs.com/v1`
+- `Bailian Coding Plan (Anthropic)` -> `https://coding-intl.dashscope.aliyuncs.com/apps/anthropic`
+
+メモ:
+
+- Bailian Coding Plan の API キーは `sk-sp-` プレフィックスで始まる必要があります。
+- これらのプリセットは保存直後に fallback モデル一覧をシードするため、live `/models` 検出が不完全でもすぐに割り当てできます。
+- direct API プリセットは `glm-5`、`kimi-k2.5`、`minimax-m2.5` のような実際の endpoint model id を使います。`opencode-go/<model-id>` のような OpenCode CLI モデル ID は使いません。
+- Bailian Coding Plan のキーは対話型コーディングツール向けに案内されるものです。他用途へ流用する前に公式ドキュメントを確認してください。
+- assign モーダルは `development` を既定の基準線として使い、初期セットアップが完了して hydrate 済みの office pack もあわせて表示します。
+
 Claw-Empireは次の3種類のプロバイダー接続に対応しています：
 
 - **CLIツール** — ローカルCLIをインストールしてプロセス実行
@@ -701,12 +767,13 @@ Claw-Empireは次の3種類のプロバイダー接続に対応しています�
 
 CLIモードを利用する場合は、少なくとも一つをインストールしてください：
 
-| プロバイダー                                                  | インストール                         | 認証                           |
-| ------------------------------------------------------------- | ------------------------------------ | ------------------------------ |
-| [Claude Code](https://docs.anthropic.com/en/docs/claude-code) | `npm i -g @anthropic-ai/claude-code` | `claude`（プロンプトに従う）   |
-| [Codex CLI](https://github.com/openai/codex)                  | `npm i -g @openai/codex`             | `.env`に`OPENAI_API_KEY`を設定 |
-| [Gemini CLI](https://github.com/google-gemini/gemini-cli)     | `npm i -g @google/gemini-cli`        | 設定パネルからOAuth認証        |
-| [OpenCode](https://github.com/opencode-ai/opencode)           | `npm i -g opencode`                  | プロバイダー固有の設定         |
+| プロバイダー                                                  | インストール                             | 認証                           |
+| ------------------------------------------------------------- | ---------------------------------------- | ------------------------------ |
+| [Claude Code](https://docs.anthropic.com/en/docs/claude-code) | `npm i -g @anthropic-ai/claude-code`     | `claude`（プロンプトに従う）   |
+| [Codex CLI](https://github.com/openai/codex)                  | `npm i -g @openai/codex`                 | `.env`に`OPENAI_API_KEY`を設定 |
+| [Gemini CLI](https://github.com/google-gemini/gemini-cli)     | `npm i -g @google/gemini-cli`            | 設定パネルからOAuth認証        |
+| [OpenCode](https://github.com/opencode-ai/opencode)           | `npm i -g opencode`                      | プロバイダー固有の設定         |
+| [Kimi Code](https://github.com/MoonshotAI/kimi-cli)           | `uv tool install --python 3.13 kimi-cli` | `kimi auth login`              |
 
 アプリ内の **Settings > CLI Tools** パネルでプロバイダーとモデルを設定してください。
 

@@ -168,10 +168,13 @@ export function buildOfficePackUiState(params: {
       : (activePackProfile?.departments ?? generatedOfficePresentation.departments);
   const packProfileAgents = officePackKey === "development" ? null : (activePackProfile?.agents ?? seededPackAgents);
 
+  const isHydratedOfficePack = isOfficePackHydrated(officePackKey, settings);
+
   const displayDepartments = resolvePackDepartmentsForDisplay({
     packKey: officePackKey,
     globalDepartments,
     packDepartments: packProfileDepartments,
+    preferPackProfile: !isHydratedOfficePack,
   });
 
   const { scopedAgents: officeScopedAgents, mergedAgents: displayAgents } = resolvePackAgentViews({
@@ -179,8 +182,6 @@ export function buildOfficePackUiState(params: {
     globalAgents,
     packAgents: packProfileAgents,
   });
-
-  const isHydratedOfficePack = isOfficePackHydrated(officePackKey, settings);
 
   const managerDepartments =
     officePackKey === "development"

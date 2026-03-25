@@ -286,10 +286,10 @@ export function registerTaskRunRoute(deps: TaskRunRouteDeps): void {
     }
 
     let provider = agent.cli_provider || "claude";
-    if (!["claude", "codex", "gemini", "opencode", "copilot", "antigravity", "api"].includes(provider)) {
+    if (!["claude", "codex", "gemini", "opencode", "kimi", "copilot", "antigravity", "api"].includes(provider)) {
       return res.status(400).json({ error: "unsupported_provider", provider });
     }
-    if (["claude", "codex", "gemini", "opencode"].includes(provider)) {
+    if (["claude", "codex", "gemini", "opencode", "kimi"].includes(provider)) {
       try {
         const cliStatusRaw = (await detectAllCli()) as
           | Record<string, { installed?: boolean; authenticated?: boolean }>
@@ -298,7 +298,7 @@ export function registerTaskRunRoute(deps: TaskRunRouteDeps): void {
         const requested = cliStatus[provider] ?? {};
         const requestedReady = Boolean(requested.installed && requested.authenticated);
         if (!requestedReady) {
-          const fallbackOrder = ["codex", "claude", "gemini", "opencode"];
+          const fallbackOrder = ["codex", "claude", "gemini", "opencode", "kimi"];
           const fallback = fallbackOrder.find((candidate) => {
             if (candidate === provider) return false;
             const status = cliStatus[candidate];
