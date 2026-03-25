@@ -394,6 +394,7 @@ export function registerRoutesPartA(ctx: RuntimeContext): Record<string, never> 
     spawnCliAgent,
     handleTaskRunComplete,
     buildAvailableSkillsPromptBlock,
+    detectAllCli,
     stopProgressTimer,
     rollbackTaskWorktree,
     clearTaskWorkflowState,

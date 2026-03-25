@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawn, type ChildProcess } from "node:child_process";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 
 type CliRuntimeDeps = {
   db: any;
@@ -203,6 +203,8 @@ export function createCliRuntimeTools(deps: CliRuntimeDeps) {
           path.join(os.homedir(), "bin"),
         ];
 
+  const CLI_PROVIDER_FALLBACK_ORDER = ["codex", "claude", "gemini", "opencode"] as const;
+
   function withCliPathFallback(pathValue: string | undefined): string {
     const parts = (pathValue ?? "")
       .split(path.delimiter)
@@ -215,6 +217,142 @@ export function createCliRuntimeTools(deps: CliRuntimeDeps) {
       seen.add(dir);
     }
     return parts.join(path.delimiter);
+  }
+
+  function fileExistsNonEmpty(filePath: string): boolean {
+    try {
+      const stat = fs.statSync(filePath);
+      return stat.isFile() && stat.size > 0;
+    } catch {
+      return false;
+    }
+  }
+
+  function jsonHasKey(filePath: string, key: string): boolean {
+    try {
+      const raw = fs.readFileSync(filePath, "utf8");
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      return Object.prototype.hasOwnProperty.call(parsed, key);
+    } catch {
+      return false;
+    }
+  }
+
+  function hasLikelyProviderAuth(provider: string): boolean {
+    const home = os.homedir();
+    switch (provider) {
+      case "codex": {
+        const authPath = path.join(home, ".codex", "auth.json");
+        if (process.env.OPENAI_API_KEY) return true;
+        return jsonHasKey(authPath, "OPENAI_API_KEY") || jsonHasKey(authPath, "tokens");
+      }
+      case "claude": {
+        const claudeJson = path.join(home, ".claude.json");
+        if (jsonHasKey(claudeJson, "oauthAccount") || jsonHasKey(claudeJson, "session")) return true;
+        return fileExistsNonEmpty(path.join(home, ".claude", "auth.json"));
+      }
+      case "gemini": {
+        if (jsonHasKey(path.join(home, ".gemini", "oauth_creds.json"), "access_token")) return true;
+        const appData = process.env.APPDATA;
+        if (appData && jsonHasKey(path.join(appData, "gcloud", "application_default_credentials.json"), "client_id")) {
+          return true;
+        }
+        return false;
+      }
+      case "opencode": {
+        if (fileExistsNonEmpty(path.join(home, ".local", "share", "opencode", "auth.json"))) return true;
+        const xdgData = process.env.XDG_DATA_HOME;
+        if (xdgData && fileExistsNonEmpty(path.join(xdgData, "opencode", "auth.json"))) return true;
+        if (process.platform === "darwin") {
+          if (fileExistsNonEmpty(path.join(home, "Library", "Application Support", "opencode", "auth.json"))) {
+            return true;
+          }
+        }
+        return false;
+      }
+      default:
+        return true;
+    }
+  }
+
+  function commandExistsOnPath(command: string, pathValue: string): boolean {
+    if (!command.trim()) return false;
+    const whichCmd = process.platform === "win32" ? "where" : "which";
+    try {
+      execFileSync(whichCmd, [command], {
+        stdio: "pipe",
+        timeout: 3000,
+        env: { ...process.env, PATH: pathValue },
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function resolveProviderArgsForSpawn(
+    requestedProvider: string,
+    model: string | undefined,
+    reasoningLevel: string | undefined,
+    pathValue: string,
+  ): { provider: string; args: string[]; fallbackNote: string | null } {
+    const normalizedRequested = String(requestedProvider || "")
+      .trim()
+      .toLowerCase();
+    const requestedArgs = (() => {
+      try {
+        return buildAgentArgs(normalizedRequested, model, reasoningLevel);
+      } catch {
+        return null;
+      }
+    })();
+
+    const candidates = [normalizedRequested, ...CLI_PROVIDER_FALLBACK_ORDER.filter((p) => p !== normalizedRequested)];
+    const chooseCandidate = (requireAuth: boolean): { provider: string; args: string[] } | null => {
+      for (const candidate of candidates) {
+        const candidateArgs = (() => {
+          try {
+            if (candidate === normalizedRequested) return buildAgentArgs(candidate, model, reasoningLevel);
+            return buildAgentArgs(candidate);
+          } catch {
+            return null;
+          }
+        })();
+        if (!candidateArgs || !candidateArgs[0]) continue;
+        if (!commandExistsOnPath(candidateArgs[0], pathValue)) continue;
+        if (requireAuth && !hasLikelyProviderAuth(candidate)) continue;
+        return { provider: candidate, args: candidateArgs };
+      }
+      return null;
+    };
+
+    const selected = chooseCandidate(true) ?? chooseCandidate(false);
+    if (selected) {
+      if (selected.provider !== normalizedRequested) {
+        const requestedBinary = requestedArgs?.[0] ?? normalizedRequested;
+        const requestedInstalled = requestedBinary ? commandExistsOnPath(requestedBinary, pathValue) : false;
+        const requestedAuthed = hasLikelyProviderAuth(normalizedRequested);
+        return {
+          provider: selected.provider,
+          args: selected.args,
+          fallbackNote:
+            `Provider fallback applied at spawn: ${normalizedRequested} -> ${selected.provider} ` +
+            `(requested installed=${requestedInstalled ? "yes" : "no"}, auth=${requestedAuthed ? "yes" : "no"})`,
+        };
+      }
+      return { provider: selected.provider, args: selected.args, fallbackNote: null };
+    }
+
+    if (requestedArgs) {
+      return { provider: normalizedRequested, args: requestedArgs, fallbackNote: null };
+    }
+
+    const codexArgs = buildAgentArgs("codex");
+    return {
+      provider: "codex",
+      args: codexArgs,
+      fallbackNote: `Unsupported provider '${normalizedRequested}' detected at spawn. Falling back to codex.`,
+    };
   }
 
   function spawnCliAgent(
@@ -231,11 +369,6 @@ export function createCliRuntimeTools(deps: CliRuntimeDeps) {
     const promptPath = path.join(logsDir, `${taskId}.prompt.txt`);
     fs.writeFileSync(promptPath, prompt, "utf8");
 
-    const args = buildAgentArgs(provider, model, reasoningLevel);
-    const logStream = fs.createWriteStream(logPath, { flags: "a" });
-    const { safeWrite, safeEnd } = createSafeLogStreamOps(logStream);
-    safeWrite(`\n===== task run start ${new Date().toISOString()} | provider=${provider} =====\n`);
-
     // Remove CLAUDECODE env var to prevent "nested session" detection
     const cleanEnv = { ...process.env };
     delete cleanEnv.CLAUDECODE;
@@ -245,6 +378,18 @@ export function createCliRuntimeTools(deps: CliRuntimeDeps) {
     cleanEnv.FORCE_COLOR = "0";
     cleanEnv.CI = "1";
     if (!cleanEnv.TERM) cleanEnv.TERM = "dumb";
+
+    const resolvedSpawn = resolveProviderArgsForSpawn(provider, model, reasoningLevel, cleanEnv.PATH);
+    const runtimeProvider = resolvedSpawn.provider;
+    const args = resolvedSpawn.args;
+
+    const logStream = fs.createWriteStream(logPath, { flags: "a" });
+    const { safeWrite, safeEnd } = createSafeLogStreamOps(logStream);
+    safeWrite(`\n===== task run start ${new Date().toISOString()} | provider=${runtimeProvider} =====\n`);
+    if (resolvedSpawn.fallbackNote) {
+      safeWrite(`[Claw-Empire] ${resolvedSpawn.fallbackNote}\n`);
+      appendTaskLog(taskId, "system", resolvedSpawn.fallbackNote);
+    }
 
     const child = spawn(args[0], args.slice(1), {
       cwd: projectPath,
@@ -319,7 +464,7 @@ export function createCliRuntimeTools(deps: CliRuntimeDeps) {
       finished = true;
       clearRunTimers();
       detachOutputListeners();
-      console.error(`[Claw-Empire] spawn error for ${provider} (task ${taskId}): ${err.message}`);
+      console.error(`[Claw-Empire] spawn error for ${runtimeProvider} (task ${taskId}): ${err.message}`);
       safeWrite(`\n[Claw-Empire] SPAWN ERROR: ${err.message}\n`);
       safeEnd();
       activeProcesses.delete(taskId);

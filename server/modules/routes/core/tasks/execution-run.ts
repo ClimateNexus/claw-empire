@@ -46,6 +46,7 @@ export type TaskRunRouteDeps = Pick<
   | "spawnCliAgent"
   | "handleTaskRunComplete"
   | "buildAvailableSkillsPromptBlock"
+  | "detectAllCli"
 >;
 
 export function registerTaskRunRoute(deps: TaskRunRouteDeps): void {
@@ -82,9 +83,10 @@ export function registerTaskRunRoute(deps: TaskRunRouteDeps): void {
     spawnCliAgent,
     handleTaskRunComplete,
     buildAvailableSkillsPromptBlock,
+    detectAllCli,
   } = deps;
 
-  app.post("/api/tasks/:id/run", (req, res) => {
+  app.post("/api/tasks/:id/run", async (req, res) => {
     const id = String(req.params.id);
     const task = db.prepare("SELECT * FROM tasks WHERE id = ?").get(id) as
       | {
@@ -283,9 +285,47 @@ export function registerTaskRunRoute(deps: TaskRunRouteDeps): void {
         .json({ error: "agent_busy", message: `${agent.name} is already working on another task.` });
     }
 
-    const provider = agent.cli_provider || "claude";
+    let provider = agent.cli_provider || "claude";
     if (!["claude", "codex", "gemini", "opencode", "copilot", "antigravity", "api"].includes(provider)) {
       return res.status(400).json({ error: "unsupported_provider", provider });
+    }
+    if (["claude", "codex", "gemini", "opencode"].includes(provider)) {
+      try {
+        const cliStatusRaw = (await detectAllCli()) as
+          | Record<string, { installed?: boolean; authenticated?: boolean }>
+          | null;
+        const cliStatus = cliStatusRaw ?? {};
+        const requested = cliStatus[provider] ?? {};
+        const requestedReady = Boolean(requested.installed && requested.authenticated);
+        if (!requestedReady) {
+          const fallbackOrder = ["codex", "claude", "gemini", "opencode"];
+          const fallback = fallbackOrder.find((candidate) => {
+            if (candidate === provider) return false;
+            const status = cliStatus[candidate];
+            return Boolean(status?.installed && status?.authenticated);
+          });
+          if (!fallback) {
+            const message = `No authenticated CLI provider available (requested=${provider}, installed=${requested.installed ? "yes" : "no"}, authenticated=${requested.authenticated ? "yes" : "no"}).`;
+            appendTaskLog(id, "error", message);
+            return res.status(409).json({
+              error: "provider_unavailable",
+              message,
+              provider,
+            });
+          }
+          appendTaskLog(
+            id,
+            "system",
+            `Provider fallback applied: ${provider} -> ${fallback} (requested installed=${requested.installed ? "yes" : "no"}, authenticated=${requested.authenticated ? "yes" : "no"})`,
+          );
+          db.prepare("UPDATE agents SET cli_provider = ? WHERE id = ?").run(fallback, agentId);
+          provider = fallback;
+          agent.cli_provider = fallback;
+        }
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        appendTaskLog(id, "system", `Provider availability probe failed; proceeding with ${provider}: ${msg}`);
+      }
     }
     ensureVideoPreprodRemotionBestPracticesSkill({
       db: db as any,

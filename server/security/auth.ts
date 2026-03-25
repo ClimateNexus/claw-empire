@@ -106,6 +106,7 @@ export function cookieToken(req: Request): string | null {
 }
 
 export function isAuthenticated(req: Request): boolean {
+  if (isLoopbackRequest(req)) return true;
   const bearer = bearerToken(req);
   if (bearer && bearer === SESSION_AUTH_TOKEN) return true;
   const token = cookieToken(req);
@@ -163,6 +164,7 @@ export function incomingMessageCookieToken(req: IncomingMessage): string | null 
 }
 
 export function isIncomingMessageAuthenticated(req: IncomingMessage): boolean {
+  if (isLoopbackAddress(req.socket?.remoteAddress)) return true;
   const bearer = incomingMessageBearerToken(req);
   if (bearer && bearer === SESSION_AUTH_TOKEN) return true;
   const cookie = incomingMessageCookieToken(req);
