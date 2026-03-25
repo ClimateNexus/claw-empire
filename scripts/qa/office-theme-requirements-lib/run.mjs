@@ -29,9 +29,10 @@ import {
   waitForAppSettled,
 } from "./theme-helpers.mjs";
 import { collectScopedContrastFromRoot, collectThemeContrastAcrossViews } from "./contrast-audit.mjs";
+import { resolveOfficeQaBaseUrl } from "../office-qa-config.mjs";
 
 export async function runOfficeThemeRequirements() {
-  const baseUrl = process.env.QA_BASE_URL ?? "http://127.0.0.1:8810";
+  const baseUrl = resolveOfficeQaBaseUrl();
   const runLabel = new Date().toISOString().replace(/[:.]/g, "-");
   const outDir = process.env.QA_OUT_DIR ?? path.join("docs", "reports", "qa", "office-theme-requirements", runLabel);
 

@@ -69,6 +69,9 @@ describe("auth helpers", () => {
     expect(cookieToken(reqWithCookie)).toBe(SESSION_AUTH_TOKEN);
     expect(isAuthenticated(reqWithCookie)).toBe(true);
 
+    const loopbackWithoutCredentials = mockRequest({});
+    expect(isAuthenticated(loopbackWithoutCredentials)).toBe(false);
+
     const parsed = parseCookies("a=1; b=hello%20world; c=%E3%81%82");
     expect(parsed).toMatchObject({
       a: "1",

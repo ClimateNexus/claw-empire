@@ -106,7 +106,6 @@ export function cookieToken(req: Request): string | null {
 }
 
 export function isAuthenticated(req: Request): boolean {
-  if (isLoopbackRequest(req)) return true;
   const bearer = bearerToken(req);
   if (bearer && bearer === SESSION_AUTH_TOKEN) return true;
   const token = cookieToken(req);

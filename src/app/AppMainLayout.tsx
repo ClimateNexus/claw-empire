@@ -25,15 +25,11 @@ import type { UpdateStatus } from "../api";
 import type { OAuthCallbackResult, RoomThemeMap, View } from "./types";
 import AppHeaderBar from "./AppHeaderBar";
 import {
-  buildOfficePackStarterAgents,
-  buildOfficePackPresentation,
-  getOfficePackRoomThemes,
   listOfficePackOptions,
   normalizeOfficeWorkflowPack,
-  resolveOfficePackSeedProvider,
 } from "./office-workflow-pack";
-import { resolvePackAgentViews, resolvePackDepartmentsForDisplay } from "./office-pack-display";
 import { applyOfficePackToTaskInput, filterTasksByOfficePack, type TaskCreateInput } from "./task-workflow-pack";
+import { buildOfficePackUiState } from "./office-pack-view-model";
 
 interface AppMainLayoutLabels {
   uiLanguage: string;
@@ -213,116 +209,25 @@ export default function AppMainLayout({
     if (uiLanguage === "zh") return `${officePackBootstrappingLabel} 办公室包部署中...`;
     return `Deploying ${officePackBootstrappingLabel} office pack...`;
   }, [officePackBootstrappingLabel, uiLanguage]);
-  const generatedOfficePresentation = useMemo(
+  const {
+    displayDepartments,
+    displayAgents,
+    isHydratedOfficePack,
+    managerDepartments,
+    managerAgents,
+    officePresentation,
+  } = useMemo(
     () =>
-      buildOfficePackPresentation({
-        packKey: officePackKey,
+      buildOfficePackUiState({
+        activeOfficeWorkflowPack: officePackKey,
         locale: uiLanguage,
-        departments,
-        agents,
+        globalDepartments: departments,
+        globalAgents: agents,
+        settings,
         customRoomThemes,
       }),
-    [officePackKey, uiLanguage, departments, agents, customRoomThemes],
+    [agents, customRoomThemes, departments, officePackKey, settings, uiLanguage],
   );
-
-  const activePackProfile =
-    officePackKey === "development" ? null : (settings.officePackProfiles?.[officePackKey] ?? null);
-
-  const seededPackAgents = useMemo(() => {
-    if (officePackKey === "development") return [] as Agent[];
-    if (activePackProfile?.agents?.length) return activePackProfile.agents;
-    const drafts = buildOfficePackStarterAgents({
-      packKey: officePackKey,
-      departments: generatedOfficePresentation.departments,
-      targetCount: 8,
-      locale: uiLanguage,
-    });
-    const now = Date.now();
-    return drafts.map((draft, index) => ({
-      id: `${officePackKey}-seed-${index + 1}`,
-      name: draft.name,
-      name_ko: draft.name_ko,
-      name_ja: draft.name_ja,
-      name_zh: draft.name_zh,
-      department_id: draft.department_id,
-      role: draft.role,
-      acts_as_planning_leader: draft.acts_as_planning_leader,
-      cli_provider: resolveOfficePackSeedProvider({
-        packKey: officePackKey,
-        departmentId: draft.department_id,
-        role: draft.role,
-        seedIndex: index + 1,
-        seedOrderInDepartment: draft.seed_order_in_department,
-      }),
-      avatar_emoji: draft.avatar_emoji,
-      sprite_number: draft.sprite_number,
-      personality: draft.personality,
-      status: "idle" as const,
-      current_task_id: null,
-      stats_tasks_done: 0,
-      stats_xp: 0,
-      created_at: now,
-    }));
-  }, [activePackProfile?.agents, generatedOfficePresentation.departments, officePackKey, uiLanguage]);
-
-  const packProfileDepartments =
-    officePackKey === "development"
-      ? null
-      : (activePackProfile?.departments ?? generatedOfficePresentation.departments);
-  const packProfileAgents = officePackKey === "development" ? null : (activePackProfile?.agents ?? seededPackAgents);
-
-  const displayDepartments = useMemo(
-    () =>
-      resolvePackDepartmentsForDisplay({
-        packKey: officePackKey,
-        globalDepartments: departments,
-        packDepartments: packProfileDepartments,
-      }),
-    [departments, officePackKey, packProfileDepartments],
-  );
-
-  const { scopedAgents: officeScopedAgents, mergedAgents: displayAgents } = useMemo(
-    () =>
-      resolvePackAgentViews({
-        packKey: officePackKey,
-        globalAgents: agents,
-        packAgents: packProfileAgents,
-      }),
-    [agents, officePackKey, packProfileAgents],
-  );
-
-  const isHydratedOfficePack = useMemo(() => {
-    if (officePackKey === "development") return false;
-    const hydrated = settings.officePackHydratedPacks;
-    if (!Array.isArray(hydrated)) return false;
-    return hydrated.map((value) => String(value ?? "").trim()).includes(officePackKey);
-  }, [officePackKey, settings.officePackHydratedPacks]);
-
-  const managerDepartments =
-    officePackKey === "development"
-      ? departments
-      : isHydratedOfficePack
-        ? displayDepartments
-        : (activePackProfile?.departments ?? generatedOfficePresentation.departments);
-
-  const managerAgents =
-    officePackKey === "development"
-      ? agents
-      : isHydratedOfficePack
-        ? officeScopedAgents
-        : (activePackProfile?.agents ?? seededPackAgents);
-
-  const officePresentation = useMemo(() => {
-    if (officePackKey === "development") return generatedOfficePresentation;
-    return {
-      departments: displayDepartments,
-      agents: officeScopedAgents,
-      roomThemes: {
-        ...customRoomThemes,
-        ...getOfficePackRoomThemes(officePackKey),
-      },
-    };
-  }, [customRoomThemes, displayDepartments, generatedOfficePresentation, officePackKey, officeScopedAgents]);
 
   const tasksForActivePack = useMemo(() => filterTasksByOfficePack(tasks, officePackKey), [tasks, officePackKey]);
   const handleCreateTaskForActivePack = useCallback(

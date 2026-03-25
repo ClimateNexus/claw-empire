@@ -4,13 +4,14 @@ import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
+import { DEFAULT_OFFICE_QA_BASE_URL, resolveOfficeQaBaseUrl } from "./office-qa-config.mjs";
 
-const DEFAULT_BASE_URL = "http://127.0.0.1:9100";
+const DEFAULT_BASE_URL = DEFAULT_OFFICE_QA_BASE_URL;
 const DEFAULT_DURATION_MS = 30_000;
 const DEFAULT_MIN_AVG_FPS = 55;
 const DEFAULT_MAX_AVG_JS_HEAP_MIB = 120;
 
-const baseUrl = process.env.QA_BASE_URL ?? DEFAULT_BASE_URL;
+const baseUrl = resolveOfficeQaBaseUrl();
 const durationMs = Number.parseInt(process.env.QA_DURATION_MS ?? `${DEFAULT_DURATION_MS}`, 10);
 const minAvgFps = Number.parseFloat(process.env.QA_MIN_AVG_FPS ?? `${DEFAULT_MIN_AVG_FPS}`);
 const maxAvgJsHeapMiB = Number.parseFloat(process.env.QA_MAX_AVG_JS_HEAP_MIB ?? `${DEFAULT_MAX_AVG_JS_HEAP_MIB}`);

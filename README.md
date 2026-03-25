@@ -90,6 +90,7 @@ Claw-Empire transforms your AI coding assistants — connected via **CLI**, **OA
 ## Office Pack Profiles (v2.0.0)
 
 Each office pack applies a different collaboration topology, naming seed, and workflow bias.
+The classic `development` office remains the default CEO workspace; the other packs are opt-in operating modes layered on top of the same core product.
 
 | Pack | Core Focus | Representative Structure |
 | --- | --- | --- |

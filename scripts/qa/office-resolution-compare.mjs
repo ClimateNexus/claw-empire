@@ -3,8 +3,9 @@
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { resolveOfficeQaBaseUrl } from "./office-qa-config.mjs";
 
-const baseUrl = process.env.QA_BASE_URL ?? "http://127.0.0.1:9100";
+const baseUrl = resolveOfficeQaBaseUrl();
 const runLabel = new Date().toISOString().replace(/[:.]/g, "-");
 const outDir = process.env.QA_OUT_DIR ?? path.join("docs", "reports", "qa", "office-resolution-compare", runLabel);
 

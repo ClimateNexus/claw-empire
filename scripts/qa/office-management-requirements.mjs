@@ -3,8 +3,9 @@
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { resolveOfficeQaBaseUrl } from "./office-qa-config.mjs";
 
-const baseUrl = process.env.QA_BASE_URL ?? "http://127.0.0.1:9100";
+const baseUrl = resolveOfficeQaBaseUrl();
 const runLabel = new Date().toISOString().replace(/[:.]/g, "-");
 const outDir = process.env.QA_OUT_DIR ?? path.join("docs", "reports", "qa", "office-management-requirements", runLabel);
 
@@ -50,6 +51,34 @@ async function run() {
     }),
   );
 
+  const officeManagerButton = page
+    .getByRole("button", {
+      name: /Office Manager|Office Management|사무실 관리|オフィス管理|办公室管理/i,
+    })
+    .first();
+  const officeManagerButtonVisible = await officeManagerButton.isVisible().catch(() => false);
+  checks.push(
+    buildCheck("office_manager_button_visible", officeManagerButtonVisible, {
+      expected: "Office Manager button is visible in the main header controls.",
+    }),
+  );
+
+  let officeManagerRightOfAnnouncement = false;
+  if (announcementButtonVisible && officeManagerButtonVisible) {
+    const [announcementBox, officeManagerBox] = await Promise.all([
+      announcementButton.boundingBox(),
+      officeManagerButton.boundingBox(),
+    ]);
+    officeManagerRightOfAnnouncement = Boolean(
+      announcementBox && officeManagerBox && officeManagerBox.x >= announcementBox.x + announcementBox.width - 8,
+    );
+  }
+  checks.push(
+    buildCheck("office_manager_button_right_of_announcement", officeManagerRightOfAnnouncement, {
+      expected: "Office Manager button is placed to the right of the announcement control in the header.",
+    }),
+  );
+
   if (announcementButtonVisible) {
     await announcementButton.click();
     await page.waitForLoadState("networkidle");
@@ -64,40 +93,21 @@ async function run() {
     }),
   );
 
-  const officeManagementButton = page
-    .getByRole("button", {
-      name: /Office Management|사무실 관리|オフィス管理|办公室管理/i,
-    })
-    .first();
-  const officeManagementVisible = await officeManagementButton.isVisible().catch(() => false);
-  checks.push(
-    buildCheck("office_management_button_visible", officeManagementVisible, {
-      expected: "Office Management button exists in announcement panel header.",
-    }),
-  );
-
-  let officeManagementRightOfAnnouncement = false;
-  if (officeManagementVisible && announcementHeaderVisible) {
-    const [buttonBox, headerBox] = await Promise.all([
-      officeManagementButton.boundingBox(),
-      announcementHeader.boundingBox(),
-    ]);
-    officeManagementRightOfAnnouncement = Boolean(
-      buttonBox && headerBox && buttonBox.x >= headerBox.x + headerBox.width - 8,
-    );
-  }
-  checks.push(
-    buildCheck("office_management_button_right_of_announcement", officeManagementRightOfAnnouncement, {
-      expected: "Office Management button is placed to the right of announcement header label.",
-    }),
-  );
-
   let colorInputsCount = 0;
   let toneControlsCount = 0;
-  if (officeManagementVisible) {
-    await officeManagementButton.click();
+  let roomManagerTitleVisible = false;
+  if (officeManagerButtonVisible) {
+    await page.keyboard.press("Escape").catch(() => {});
+    await page.waitForTimeout(150);
+    await officeManagerButton.click();
     await page.waitForLoadState("networkidle");
     await page.waitForTimeout(350);
+
+    roomManagerTitleVisible = await page
+      .getByText(/Office Manager|사무실 관리|オフィス管理|办公室管理/i)
+      .first()
+      .isVisible()
+      .catch(() => false);
 
     colorInputsCount = await page.locator('input[type="color"]').count();
     const rangeCount = await page.locator('input[type="range"]').count();
@@ -108,6 +118,12 @@ async function run() {
       .catch(() => false);
     toneControlsCount = rangeCount + (toneTextVisible ? 1 : 0);
   }
+
+  checks.push(
+    buildCheck("office_manager_panel_opened", roomManagerTitleVisible, {
+      expected: "Office Manager overlay opens from the main header control.",
+    }),
+  );
 
   checks.push(
     buildCheck("office_color_picker_available", colorInputsCount > 0, {

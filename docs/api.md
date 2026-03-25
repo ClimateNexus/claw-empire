@@ -2,7 +2,7 @@
 
 This document defines a contributor-facing API baseline for Claw-Empire.
 It is intentionally compact and focused on frequently used endpoints.
-Current baseline target: `v1.2.4` (local snapshot, 2026-02-28).
+Current baseline target: `v2.0.0` (local snapshot, 2026-03-25).
 
 ## Base
 
@@ -14,12 +14,14 @@ Current baseline target: `v1.2.4` (local snapshot, 2026-02-28).
 
 ## Authentication
 
-- Loopback/local usage usually works without extra headers.
-- Remote/non-loopback deployments can require:
+- Protected `/api/*` routes require one of:
+  - session cookie issued by `GET /api/auth/session`
   - `Authorization: Bearer <API_AUTH_TOKEN>`
+- Loopback/local access alone is **not** authorization for protected API routes.
 - Inbox webhook endpoint requires:
   - `x-inbox-secret: <INBOX_WEBHOOK_SECRET>`
 - Browser session bootstrap (`GET /api/auth/session`) returns `csrf_token`.
+  - Local browser usage should call this first and reuse the issued cookie.
   - For cookie-authenticated mutation requests (`POST/PUT/PATCH/DELETE`), send:
     - `x-csrf-token: <csrf_token>`
 - Interrupt injection endpoint (`POST /api/tasks/:id/inject`) additionally requires:
@@ -27,7 +29,7 @@ Current baseline target: `v1.2.4` (local snapshot, 2026-02-28).
   - `interrupt_token` (or header `x-task-interrupt-token`)
   - Terminal API (`GET /api/tasks/:id/terminal`) exposes `interrupt.session_id` + `interrupt.control_token`
 - Swagger note:
-  - `/api/docs` opens with an automatic `/api/auth/session` bootstrap attempt (loopback/local case).
+  - `/api/docs` opens with an automatic `/api/auth/session` bootstrap attempt.
   - If you still get `401 unauthorized`, set `Bearer <API_AUTH_TOKEN>` via Swagger `Authorize`.
 
 ## Common Error Shape

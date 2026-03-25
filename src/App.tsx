@@ -41,14 +41,12 @@ import { useUpdateStatusPolling } from "./app/useUpdateStatusPolling";
 import { useAppViewEffects } from "./app/useAppViewEffects";
 import { useAppBootstrapData } from "./app/useAppBootstrapData";
 import { useLiveSyncScheduler } from "./app/useLiveSyncScheduler";
-import { resolvePackAgentViews, resolvePackDepartmentsForDisplay } from "./app/office-pack-display";
+import { getOfficePackMeta, normalizeOfficeWorkflowPack } from "./app/office-workflow-pack";
 import {
-  buildOfficePackPresentation,
-  buildOfficePackStarterAgents,
-  getOfficePackMeta,
-  normalizeOfficeWorkflowPack,
-  resolveOfficePackSeedProvider,
-} from "./app/office-workflow-pack";
+  buildOfficePackOverlayState,
+  buildOfficePackSeedProfile,
+  readHydratedPackSet,
+} from "./app/office-pack-view-model";
 
 export type { OAuthCallbackResult } from "./app/types";
 
@@ -123,12 +121,6 @@ export default function App() {
   activeChatRef.current = { showChat, agentId: chatAgent?.id ?? null };
   const officePackBootstrapReqRef = useRef(0);
 
-  const readHydratedPackSet = (source: CompanySettings): Set<string> => {
-    const raw = source.officePackHydratedPacks;
-    if (!Array.isArray(raw)) return new Set<string>();
-    return new Set(raw.map((value) => String(value ?? "").trim()).filter((value) => value.length > 0));
-  };
-
   const getPackLabelByLanguage = (packKey: WorkflowPackKey, language: string): string => {
     const label = getOfficePackMeta(packKey).label;
     const lang = normalizeLanguage(language);
@@ -138,75 +130,21 @@ export default function App() {
     return label.en;
   };
 
-  const maybeBuildSeedProfileForPack = (
-    packKey: WorkflowPackKey,
-    sourceSettings: CompanySettings,
-  ): OfficePackProfile | null => {
-    if (packKey === "development") return null;
-
-    const existingProfile = sourceSettings.officePackProfiles?.[packKey];
-    if (existingProfile?.departments?.length && existingProfile?.agents?.length) {
-      return null;
-    }
-
-    const locale = normalizeLanguage(sourceSettings.language) as "ko" | "en" | "ja" | "zh";
-    const presentation = buildOfficePackPresentation({
-      packKey,
-      locale,
-      departments,
-      agents,
-      customRoomThemes,
-    });
-    if (presentation.departments.length <= 0) return null;
-
-    const starterDrafts = buildOfficePackStarterAgents({
-      packKey,
-      departments: presentation.departments,
-      targetCount: 8,
-      locale,
-    });
-    if (starterDrafts.length <= 0) return null;
-
-    const now = Date.now();
-    const seededAgents: Agent[] = starterDrafts.map((draft, index) => ({
-      id: `${packKey}-seed-${index + 1}`,
-      name: draft.name,
-      name_ko: draft.name_ko,
-      name_ja: draft.name_ja,
-      name_zh: draft.name_zh,
-      department_id: draft.department_id,
-      role: draft.role,
-      acts_as_planning_leader: draft.acts_as_planning_leader,
-      cli_provider: resolveOfficePackSeedProvider({
-        packKey,
-        departmentId: draft.department_id,
-        role: draft.role,
-        seedIndex: index + 1,
-        seedOrderInDepartment: draft.seed_order_in_department,
-      }),
-      avatar_emoji: draft.avatar_emoji,
-      sprite_number: draft.sprite_number,
-      personality: draft.personality,
-      status: "idle",
-      current_task_id: null,
-      stats_tasks_done: 0,
-      stats_xp: 0,
-      created_at: now + index,
-    }));
-
-    return {
-      departments: presentation.departments,
-      agents: seededAgents,
-      updated_at: now,
-    };
-  };
-
   const handleOfficeWorkflowPackChange = (packKey: WorkflowPackKey) => {
     const previousPack = settings.officeWorkflowPack ?? "development";
     const previousProfiles = settings.officePackProfiles;
     const currentHydratedSet = readHydratedPackSet(settings);
     const shouldShowBootstrap = packKey !== "development" && !currentHydratedSet.has(packKey);
-    const seedProfile = shouldShowBootstrap ? maybeBuildSeedProfileForPack(packKey, settings) : null;
+    const seedProfile = shouldShowBootstrap
+      ? buildOfficePackSeedProfile({
+          packKey,
+          locale: normalizeLanguage(settings.language) as "ko" | "en" | "ja" | "zh",
+          globalDepartments: departments,
+          globalAgents: agents,
+          customRoomThemes,
+          settings,
+        })
+      : null;
     const nextOfficePackProfiles = seedProfile
       ? {
           ...(settings.officePackProfiles ?? {}),
@@ -361,26 +299,15 @@ export default function App() {
     dismissedUpdateVersion,
   });
 
-  const activePackKey = normalizeOfficeWorkflowPack(settings.officeWorkflowPack ?? "development");
-  const activePackProfile =
-    activePackKey === "development" ? null : (settings.officePackProfiles?.[activePackKey] ?? null);
-  const overlayDepartments = useMemo(
+  const { overlayDepartments, overlayAgents } = useMemo(
     () =>
-      resolvePackDepartmentsForDisplay({
-        packKey: activePackKey,
+      buildOfficePackOverlayState({
+        activeOfficeWorkflowPack: settings.officeWorkflowPack ?? "development",
         globalDepartments: departments,
-        packDepartments: activePackProfile?.departments ?? null,
-      }),
-    [activePackKey, activePackProfile?.departments, departments],
-  );
-  const { mergedAgents: overlayAgents } = useMemo(
-    () =>
-      resolvePackAgentViews({
-        packKey: activePackKey,
         globalAgents: agents,
-        packAgents: activePackProfile?.agents ?? null,
+        settings,
       }),
-    [activePackKey, activePackProfile?.agents, agents],
+    [agents, departments, settings],
   );
 
   if (loading) {
